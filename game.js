@@ -224,7 +224,7 @@
     body.addColorStop(0.68, '#efdcb6');
     body.addColorStop(1, '#c9a874');
     g.fillStyle = body;
-    // Real cowrie: egg-shaped (wider posterior, narrower anterior)
+    // Real cowrie: egg-shaped with crisp dark outline & glossy rim highlight
     g.beginPath();
     g.moveTo(0, -s * 0.92);
     g.bezierCurveTo(s * 0.54, -s * 0.72, s * 0.72, s * 0.25, 0, s * 0.9);
@@ -232,6 +232,18 @@
     g.closePath();
     g.fill();
     g.shadowBlur = 0;
+    g.strokeStyle = '#3d2208';
+    g.lineWidth = s * 0.08;
+    g.lineJoin = 'round';
+    g.stroke();
+    // glossy top-left highlight
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = s * 0.07;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-s * 0.34, -s * 0.42);
+    g.quadraticCurveTo(-s * 0.44, -s * 0.05, -s * 0.28, s * 0.32);
+    g.stroke();
     // aperture slit
     g.strokeStyle = '#5c3d19';
     g.lineWidth = s * 0.11;
@@ -276,6 +288,10 @@
     g.closePath();
     g.fill();
     g.shadowBlur = 0;
+    g.strokeStyle = '#4a0608';
+    g.lineWidth = s * 0.08;
+    g.lineJoin = 'round';
+    g.stroke();
     // star-shaped green calyx & curved stem in top dimple
     g.fillStyle = '#2f8f3a';
     g.beginPath();
@@ -302,21 +318,26 @@
     g.rotate(0.6);
     g.shadowColor = 'rgba(255,194,61,0.9)';
     g.shadowBlur = s * 0.6;
-    const body = g.createLinearGradient(-s, -s, s, s);
-    body.addColorStop(0, '#ffe58a');
-    body.addColorStop(1, '#e08a14');
+    // glossy linear body + dark outline + sparkle matching Plaintain.svg
+    const body = g.createLinearGradient(-s * 0.55, -s * 0.55, s * 0.55, s * 0.55);
+    body.addColorStop(0, '#fff176');
+    body.addColorStop(0.45, '#ffb300');
+    body.addColorStop(1, '#e65100');
     g.fillStyle = body;
     roundRect(g, -s * 0.55, -s * 0.55, s * 1.1, s * 1.1, s * 0.3);
     g.fill();
     g.shadowBlur = 0;
-    g.strokeStyle = 'rgba(140,60,8,0.7)';
+    g.strokeStyle = '#5d1000';
     g.lineWidth = s * 0.12;
     roundRect(g, -s * 0.55, -s * 0.55, s * 1.1, s * 1.1, s * 0.3);
     g.stroke();
-    g.fillStyle = 'rgba(255,255,240,0.6)';
+    g.strokeStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = s * 0.09;
+    g.lineCap = 'round';
     g.beginPath();
-    g.arc(-s * 0.2, -s * 0.2, s * 0.13, 0, Math.PI * 2);
-    g.fill();
+    g.moveTo(-s * 0.3, -s * 0.28);
+    g.lineTo(-s * 0.05, -s * 0.34);
+    g.stroke();
     g.restore();
   }
 
@@ -1279,17 +1300,25 @@
       });
       ctx.closePath();
       const body = ctx.createRadialGradient(-o.r * 0.3, -o.r * 0.3, 1, 0, 0, o.r);
-      body.addColorStop(0, '#4a2a16');
-      body.addColorStop(1, '#140a05');
+      body.addColorStop(0, '#5a2810');
+      body.addColorStop(0.55, '#2a0800');
+      body.addColorStop(1, '#140200');
       ctx.fillStyle = body;
       ctx.fill();
-      // glowing cracks
-      ctx.strokeStyle = '#ff7a1a';
-      ctx.lineWidth = Math.max(1.2, o.r * 0.07);
+      ctx.strokeStyle = '#0a0200';
+      ctx.lineWidth = Math.max(2, o.r * 0.08);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      // glowing molten cracks + white-hot core
+      ctx.strokeStyle = '#ff6f00';
+      ctx.lineWidth = Math.max(2, o.r * 0.09);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-o.r * 0.5, -o.r * 0.1); ctx.lineTo(-o.r * 0.1, o.r * 0.05); ctx.lineTo(o.r * 0.25, -o.r * 0.3);
       ctx.moveTo(-o.r * 0.1, o.r * 0.05); ctx.lineTo(o.r * 0.05, o.r * 0.5);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff176';
+      ctx.lineWidth = Math.max(1, o.r * 0.035);
       ctx.stroke();
       ctx.restore();
     } else if (o.type === 'vortex') {
@@ -1432,13 +1461,19 @@
       ctx.rotate(o.rot);
       for (let p = 0; p < 5; p++) {
         ctx.rotate((Math.PI * 2) / 5);
-        ctx.fillStyle = p % 2 === 0 ? '#d7263d' : '#ff5964';
+        ctx.fillStyle = p % 2 === 0 ? '#ff4d8d' : '#b81d5b';
         ctx.beginPath();
         ctx.ellipse(0, -o.r * 0.52, o.r * 0.36, o.r * 0.54, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#4a081e';
+        ctx.lineWidth = 2 * U;
+        ctx.stroke();
       }
-      ctx.fillStyle = '#ffc23d';
+      ctx.fillStyle = '#fff176';
       ctx.beginPath(); ctx.arc(0, 0, o.r * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5d1000';
+      ctx.lineWidth = 1.8 * U;
+      ctx.stroke();
       ctx.restore();
     } else if (o.type === 'wormhole') {
       ctx.save();
