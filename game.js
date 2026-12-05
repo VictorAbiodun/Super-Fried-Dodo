@@ -363,6 +363,7 @@
   }
 
   let stars = [];
+  let flora = [];
   function initStars() {
     const n = Math.round((W * H) / 9000);
     stars = Array.from({ length: Math.min(160, Math.max(50, n)) }, () => ({
@@ -370,6 +371,16 @@
       y: Math.random() * H,
       z: Math.random() * 0.8 + 0.2, // depth: parallax + size
       tw: Math.random() * Math.PI * 2
+    }));
+    // Cosmic plantain leaves & Ankara/Nsibidi rings drifting in deep parallax
+    flora = Array.from({ length: 7 }, (_, i) => ({
+      kind: i % 2 === 0 ? 'leaf' : 'ring',
+      x: Math.random() * W,
+      y: Math.random() * H,
+      s: (0.65 + Math.random() * 0.65) * U,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.004,
+      z: 0.22 + Math.random() * 0.2
     }));
   }
 
@@ -569,6 +580,11 @@
       if (s.y > H) { s.y = -2; s.x = Math.random() * W; }
       s.tw += 0.04;
     }
+    for (const f of flora) {
+      f.y += scroll * f.z * 0.32;
+      f.rot += f.vrot;
+      if (f.y > H + 120 * U) { f.y = -120 * U; f.x = Math.random() * W; }
+    }
     if (zoneFade < 1) zoneFade = Math.min(1, zoneFade + 0.012);
 
     updateParticles();
@@ -643,12 +659,14 @@
     }
   }
 
+  const CALLOUTS = ['Sharp!', 'Too sweet!', 'Odogwu!', 'Chai, close!'];
   function payNearMiss(o) {
     combo = Math.min(10, combo + 1);
     comboTimer = 200;
     const pts = 50 * combo;
     score += pts;
-    floatText(player.x, player.y - 34 * U, combo > 2 ? `Sharp! x${combo}` : 'Sharp!', '#7ef0d0');
+    const word = combo >= 4 ? `Odogwu! x${combo}` : combo > 2 ? `${CALLOUTS[combo % CALLOUTS.length]} x${combo}` : 'Sharp!';
+    floatText(player.x, player.y - 34 * U, word, '#7ef0d0');
     tone(620 + combo * 45, 'sine', 0.09, 0.05);
     buzz(8);
   }
@@ -794,6 +812,9 @@
 
     ctx.save();
     if (shake > 0.3 && !reducedMotion) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+
+    // Cosmic plantain leaves & Afrofuturist geometric rings
+    drawFlora();
 
     // stars
     const sc = ZONES[zoneIdx].star;
@@ -944,10 +965,58 @@
           ctx.fill();
         }
       }
-      // end caps
-      ctx.fillStyle = '#fff1c4';
-      if (gl > 0) { ctx.beginPath(); ctx.arc(gl, o.y, h * 0.7, 0, Math.PI * 2); ctx.fill(); }
-      if (gr < W) { ctx.beginPath(); ctx.arc(gr, o.y, h * 0.7, 0, Math.PI * 2); ctx.fill(); }
+      // Suya skewer end caps
+      ctx.fillStyle = '#d9e2ec';
+      if (gl > 0) {
+        ctx.beginPath(); ctx.arc(gl, o.y, h * 0.72, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff4d2e'; ctx.beginPath(); ctx.arc(gl, o.y, h * 0.35, 0, Math.PI * 2); ctx.fill();
+      }
+      if (gr < W) {
+        ctx.fillStyle = '#d9e2ec';
+        ctx.beginPath(); ctx.arc(gr, o.y, h * 0.72, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff4d2e'; ctx.beginPath(); ctx.arc(gr, o.y, h * 0.35, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  function drawFlora() {
+    const accent = zoneIdx === 1 ? 'rgba(46,196,182,0.13)' : zoneIdx === 4 ? 'rgba(229,56,59,0.12)' : 'rgba(255,194,61,0.11)';
+    const vein = zoneIdx === 1 ? 'rgba(46,196,182,0.22)' : 'rgba(255,194,61,0.20)';
+    for (const f of flora) {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.scale(f.s, f.s);
+      if (f.kind === 'leaf') {
+        // Bioluminescent plantain leaf silhouette with central rib & veins
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(0, -68);
+        ctx.bezierCurveTo(36, -42, 34, 34, 0, 68);
+        ctx.bezierCurveTo(-34, 34, -36, -42, 0, -68);
+        ctx.fill();
+        ctx.strokeStyle = vein;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -62); ctx.lineTo(0, 66);
+        for (let y = -40; y <= 38; y += 16) {
+          ctx.moveTo(0, y); ctx.quadraticCurveTo(14, y - 6, 22, y - 12);
+          ctx.moveTo(0, y); ctx.quadraticCurveTo(-14, y - 6, -22, y - 12);
+        }
+        ctx.stroke();
+      } else {
+        // Afrofuturist Nsibidi-inspired concentric ring
+        ctx.strokeStyle = vein;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(-10, 0); ctx.lineTo(0, -10); ctx.lineTo(10, 0); ctx.lineTo(0, 10); ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
