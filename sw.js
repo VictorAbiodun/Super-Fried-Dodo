@@ -28,7 +28,8 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
-  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  // Skip API calls and Vercel's own routes (analytics, insights) so they never get cached.
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/_vercel/')) return;
   e.respondWith(
     fetch(req).then((res) => {
       const copy = res.clone();
