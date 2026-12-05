@@ -10,10 +10,12 @@
   const BOARD_CACHE_KEY = 'super_dodo_board_v1';
   const old = JSON.parse(localStorage.getItem('super_dodo_save') || 'null');
   const save = Object.assign(
-    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '' },
+    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pepperLvl: 0 },
     old ? { best: old.bestScore || 0, cowries: old.totalCowries || 0 } : {},
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
   );
+  const PEPPER_COSTS = [35, 75, 140, 240, 400];
+  const pepperMax = () => 300 + (save.pepperLvl || 0) * 120; // 5s -> 7s -> 9s -> 11s -> 13s -> 15s
   const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,22 +35,32 @@
     { id: 'eagles', name: 'Green-White-Green', desc: 'Match-day dodo in national colours.', cost: 80,
       core: '#ffe27a', mid: '#f5a524', rim: '#0b6b3a', trail: '#1fa15a', spots: 'rgba(150,60,8,0.5)', flag: true },
     { id: 'ata', name: 'Ata Rodo Dodo', desc: 'Fried in pepper sauce. Very hot.', cost: 120,
-      core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true }
+      core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true },
+    { id: 'ikire', name: 'Dodo Ikire', desc: 'Osun spicy caramelized cluster.', cost: 160,
+      core: '#ffbe55', mid: '#b84a0c', rim: '#2b0d02', trail: '#ff7a1a', spots: 'rgba(40,10,2,0.8)' },
+    { id: 'gizdodo', name: 'Gizdodo', desc: 'Party-style peppered dodo & gizzard.', cost: 240,
+      core: '#ffd166', mid: '#d94814', rim: '#611008', trail: '#ff4d2e', spots: 'rgba(130,20,10,0.75)', glaze: true },
+    { id: 'frittata', name: 'Plantain Frittata', desc: 'Golden brunch slice with bell pepper.', cost: 360,
+      core: '#fff2a6', mid: '#f2b705', rim: '#218344', trail: '#ffe066', spots: 'rgba(220,45,35,0.7)' }
   ];
 
   const ZONES = [
-    { name: 'Palm Oil Nebula', top: '#24130a', bot: '#0b0503', neb: ['rgba(232,147,12,0.30)', 'rgba(180,70,10,0.22)'], star: '255,226,170' },
-    { name: 'Lagos Night', top: '#06202a', bot: '#03090c', neb: ['rgba(46,196,182,0.22)', 'rgba(255,194,61,0.12)'], star: '220,245,240' },
-    { name: 'Suya Spice Belt', top: '#2a0d07', bot: '#0d0302', neb: ['rgba(229,87,46,0.30)', 'rgba(140,30,10,0.25)'], star: '255,210,180' },
-    { name: 'Harmattan Haze', top: '#2e2012', bot: '#120a04', neb: ['rgba(242,193,78,0.22)', 'rgba(200,150,90,0.20)'], star: '255,240,210' },
-    { name: 'Zobo Sea', top: '#2c0611', bot: '#0e0205', neb: ['rgba(215,38,61,0.28)', 'rgba(255,120,90,0.14)'], star: '255,215,215' }
+    { name: 'Eko Third Mainland', top: '#24130a', bot: '#0b0503', neb: ['rgba(232,147,12,0.30)', 'rgba(180,70,10,0.22)'], star: '255,226,170' },
+    { name: 'Detty December VI', top: '#06202a', bot: '#03090c', neb: ['rgba(46,196,182,0.24)', 'rgba(255,194,61,0.14)'], star: '220,245,240' },
+    { name: 'Abuja Suya Strip', top: '#2a0d07', bot: '#0d0302', neb: ['rgba(229,87,46,0.30)', 'rgba(140,30,10,0.25)'], star: '255,210,180' },
+    { name: 'Northern Harmattan', top: '#2e2012', bot: '#120a04', neb: ['rgba(242,193,78,0.22)', 'rgba(200,150,90,0.20)'], star: '255,240,210' },
+    { name: 'Calabar Carnival', top: '#2c0611', bot: '#0e0205', neb: ['rgba(215,38,61,0.28)', 'rgba(31,161,90,0.16)'], star: '255,215,215' }
   ];
   const ZONE_LENGTH = 4200; // distance units per zone
 
   const CAUSES = {
     meteor: 'Your plantain hit a burnt meteor.',
     vortex: 'Your plantain fell into a boiling oil vortex.',
-    streak: 'Your plantain touched a hot-oil streak.'
+    streak: 'Your plantain touched a hot-oil streak.',
+    bubble: 'Your plantain popped in a hot palm-oil bubble.',
+    danfo: 'Your plantain got clipped by a Lagos Danfo sweep.',
+    skewer: 'Your plantain hit a spinning suya skewer.',
+    bloom: 'Your plantain tangled in a carnival bloom.'
   };
 
   // ---------------------------------------------------------------------------
@@ -457,7 +469,7 @@
   let score = 0, combo = 1, comboTimer = 0, runCowries = 0;
   let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1;
   let spawnT = 0, pickupT = 0, streakT = 0;
-  let power = 0; const POWER_MAX = 300;
+  let power = 0;
   let shake = 0, flash = 0, dyingT = 0, deathCause = 'meteor';
   let timeAlive = 0;
 
@@ -526,6 +538,53 @@
       type: 'streak', x: gx, y: -30 * U, gap, h: 10 * U, vy: 0.9,
       warn: 70, minD: Infinity, paid: false, phase: 0
     });
+  }
+
+  function spawnZoneHazard(z) {
+    if (z === 0) {
+      // Eko Third Mainland: Popping Palm-Oil Bubble
+      const r = rand(22, 32) * U;
+      obstacles.push({
+        type: 'bubble', x: rand(r + 12, W - r - 12), y: -r * 2, r,
+        vx: rand(-0.35, 0.35) * U, vy: 0.88, fuse: rand(80, 140), minD: Infinity, paid: false
+      });
+    } else if (z === 1) {
+      // Detty December VI: Danfo Cross-Traffic Headlight Sweep
+      const fromLeft = Math.random() < 0.5;
+      obstacles.push({
+        type: 'danfo',
+        x: fromLeft ? -45 * U : W + 45 * U,
+        y: rand(H * 0.25, H * 0.72),
+        w: 58 * U, h: 24 * U, r: 22 * U,
+        dir: fromLeft ? 1 : -1,
+        vx: (fromLeft ? 1 : -1) * rand(6.2, 8.0) * U,
+        warn: 52, phase: 0, minD: Infinity, paid: false
+      });
+    } else if (z === 2) {
+      // Abuja Suya Strip: Spinning Suya Skewer
+      const len = rand(72, 105) * U;
+      obstacles.push({
+        type: 'skewer', x: rand(len * 0.6, W - len * 0.6), y: -len,
+        len, r: 10 * U, vy: 0.9, rot: rand(0, 6.28),
+        vrot: (Math.random() < 0.5 ? 1 : -1) * rand(0.025, 0.042),
+        minD: Infinity, paid: false
+      });
+    } else if (z === 3) {
+      // Northern Harmattan: Crosswind Gust Band
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      obstacles.push({
+        type: 'wind', x: W / 2, y: -60 * U, bandH: 110 * U, dir,
+        vy: 0.85, phase: 0, minD: Infinity, paid: false
+      });
+    } else {
+      // Calabar Carnival: Swaying Hibiscus / Carnival Bloom
+      const r = rand(26, 36) * U;
+      obstacles.push({
+        type: 'bloom', baseX: rand(W * 0.25, W * 0.75), x: W / 2, y: -r * 2,
+        r, amp: rand(45, 85) * U, phase: rand(0, 6.28), vy: 0.88, rot: 0,
+        minD: Infinity, paid: false
+      });
+    }
   }
 
   function spawnPickup() {
@@ -663,7 +722,9 @@
     // spawning (rate climbs with distance)
     const difficulty = Math.min(1, distance / 30000);
     if (--spawnT <= 0) {
-      if (distance > 2500 && Math.random() < 0.12 + difficulty * 0.1) spawnVortex();
+      const r = Math.random();
+      if (r < 0.28) spawnZoneHazard(zoneIdx);
+      else if (distance > 2500 && r < 0.4) spawnVortex();
       else spawnMeteor();
       spawnT = Math.round(rand(34, 56) * (1 - difficulty * 0.5));
     }
@@ -723,9 +784,86 @@
         continue;
       }
 
-      o.x += o.vx;
-      o.y += speed * o.vy;
-      o.rot += o.type === 'vortex' ? 0.06 : o.vrot;
+      if (o.type === 'danfo') {
+        if (o.warn > 0) { o.warn--; o.phase += 0.35; continue; }
+        o.x += o.vx;
+        const d = Math.hypot(p.x - o.x, p.y - o.y);
+        if (d < o.r + p.r * 0.72) {
+          if (power > 0) { smash(o, i, o.x, o.y); continue; }
+          return die('danfo');
+        }
+        o.minD = Math.min(o.minD, d - o.r - p.r * 0.72);
+        if (!o.paid && ((o.dir > 0 && o.x > p.x + o.w) || (o.dir < 0 && o.x < p.x - o.w))) {
+          o.paid = true;
+          if (o.minD < 26 * U && o.minD > 0) payNearMiss(o);
+        }
+        if (o.x < -80 * U || o.x > W + 80 * U) obstacles.splice(i, 1);
+        continue;
+      }
+
+      if (o.type === 'wind') {
+        o.y += speed * o.vy;
+        o.phase += 0.18;
+        if (Math.abs(p.y - o.y) < o.bandH * 0.5) {
+          p.x += o.dir * 2.3 * U;
+          clampPlayer();
+        }
+        if (o.y > H + o.bandH) obstacles.splice(i, 1);
+        continue;
+      }
+
+      if (o.type === 'skewer') {
+        o.y += speed * o.vy;
+        o.rot += o.vrot;
+        // Distance from player to rotating skewer segment
+        const hx = Math.cos(o.rot) * (o.len * 0.5), hy = Math.sin(o.rot) * (o.len * 0.5);
+        const ax = o.x - hx, ay = o.y - hy, bx = o.x + hx, by = o.y + hy;
+        const abx = bx - ax, aby = by - ay;
+        const t = Math.max(0, Math.min(1, ((p.x - ax) * abx + (p.y - ay) * aby) / (abx * abx + aby * aby || 1)));
+        const cx = ax + t * abx, cy = ay + t * aby;
+        const d = Math.hypot(p.x - cx, p.y - cy);
+        if (d < o.r + p.r * 0.68) {
+          if (power > 0) { smash(o, i, o.x, o.y); continue; }
+          return die('skewer');
+        }
+        o.minD = Math.min(o.minD, d - o.r - p.r * 0.68);
+        if (!o.paid && o.y - o.len * 0.5 > p.y) {
+          o.paid = true;
+          if (o.minD < 24 * U && o.minD > 0) payNearMiss(o);
+        }
+        if (o.y > H + o.len) obstacles.splice(i, 1);
+        continue;
+      }
+
+      if (o.type === 'bubble') {
+        o.x += o.vx;
+        o.y += speed * o.vy;
+        if (o.y > H * 0.15 && --o.fuse <= 0) {
+          // Pop into 4 small fast oil droplets
+          burst(o.x, o.y, '#ffc23d', 14, 4);
+          tone(520, 'sine', 0.08, 0.04, -180);
+          for (let k = 0; k < 4; k++) {
+            const a = k * (Math.PI / 2) + 0.4;
+            obstacles.push({
+              type: 'meteor', x: o.x, y: o.y, r: 9 * U,
+              vx: Math.cos(a) * 2.2 * U, vy: 1.05 + Math.sin(a) * 0.35,
+              rot: 0, vrot: 0.06, pts: Array.from({ length: 7 }, () => 9 * U * rand(0.8, 1.1)),
+              minD: Infinity, paid: true
+            });
+          }
+          obstacles.splice(i, 1);
+          continue;
+        }
+      } else if (o.type === 'bloom') {
+        o.y += speed * o.vy;
+        o.phase += 0.045;
+        o.x = Math.max(o.r, Math.min(W - o.r, o.baseX + Math.sin(o.phase) * o.amp));
+        o.rot += 0.025;
+      } else {
+        o.x += o.vx;
+        o.y += speed * o.vy;
+        o.rot += o.type === 'vortex' ? 0.06 : o.vrot;
+      }
 
       const dx = p.x - o.x, dy = p.y - o.y;
       const d = Math.hypot(dx, dy);
@@ -738,8 +876,8 @@
 
       const hitR = o.type === 'vortex' ? o.r * 0.55 : o.r * 0.82;
       if (d < hitR + p.r * 0.72) {
-        if (power > 0 && o.type === 'meteor') { smash(o, i, o.x, o.y); continue; }
-        if (power === 0 || o.type === 'vortex') { if (power === 0) return die(o.type); }
+        if (power > 0 && o.type !== 'vortex') { smash(o, i, o.x, o.y); continue; }
+        if (power === 0) return die(o.type);
       }
       o.minD = Math.min(o.minD, d - hitR - p.r * 0.72);
       if (!o.paid && o.y - (o.r) > p.y) {
@@ -783,7 +921,7 @@
           tone(988, 'sine', 0.08, 0.06); setTimeout(() => tone(1319, 'sine', 0.12, 0.05), 70);
           buzz(12);
         } else {
-          power = POWER_MAX;
+          power = pepperMax();
           burst(c.x, c.y, '#e5383b', 18, 4.5);
           floatText(c.x, c.y - 10, 'Pepper power!', '#ff6b5c');
           sizzle(0.35, 0.08);
@@ -1001,6 +1139,82 @@
         ctx.beginPath(); ctx.arc(gr, o.y, h * 0.72, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ff4d2e'; ctx.beginPath(); ctx.arc(gr, o.y, h * 0.35, 0, Math.PI * 2); ctx.fill();
       }
+    } else if (o.type === 'bubble') {
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      const pulse = 1 + (o.fuse < 35 ? Math.sin(o.fuse * 0.6) * 0.14 : 0);
+      ctx.scale(pulse, pulse);
+      const bg = ctx.createRadialGradient(-o.r * 0.3, -o.r * 0.3, o.r * 0.1, 0, 0, o.r);
+      bg.addColorStop(0, 'rgba(255,228,140,0.45)');
+      bg.addColorStop(0.7, 'rgba(245,140,20,0.55)');
+      bg.addColorStop(1, 'rgba(229,56,59,0.75)');
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, 0, o.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2 * U; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,240,0.65)';
+      ctx.beginPath(); ctx.arc(-o.r * 0.32, -o.r * 0.32, o.r * 0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (o.type === 'danfo') {
+      if (o.warn > 0) {
+        const a = 0.35 + Math.abs(Math.sin(o.phase)) * 0.6;
+        const ex = o.dir > 0 ? 14 * U : W - 14 * U;
+        ctx.fillStyle = `rgba(255,194,61,${a})`;
+        ctx.beginPath(); ctx.arc(ex, o.y - 8 * U, 6 * U, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex, o.y + 8 * U, 6 * U, 0, Math.PI * 2); ctx.fill();
+        return;
+      }
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      // Yellow Danfo body + black stripe + twin headlights
+      ctx.fillStyle = '#ffc23d';
+      roundRect(ctx, -o.w / 2, -o.h / 2, o.w, o.h, 6 * U);
+      ctx.fill();
+      ctx.fillStyle = '#1a1108';
+      ctx.fillRect(-o.w / 2, -3 * U, o.w, 6 * U);
+      ctx.fillStyle = '#fff9d6';
+      const hx = o.dir > 0 ? o.w / 2 : -o.w / 2;
+      ctx.beginPath(); ctx.arc(hx, -6 * U, 3.5 * U, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx, 6 * U, 3.5 * U, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (o.type === 'skewer') {
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.rotate(o.rot);
+      ctx.strokeStyle = '#d9e2ec';
+      ctx.lineWidth = 3 * U;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-o.len * 0.55, 0); ctx.lineTo(o.len * 0.55, 0); ctx.stroke();
+      for (let k = -2; k <= 2; k++) {
+        ctx.fillStyle = k % 2 === 0 ? '#7a2510' : '#e5383b';
+        ctx.beginPath(); ctx.arc(k * o.len * 0.18, 0, 7.5 * U, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (o.type === 'wind') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(242,193,78,0.08)';
+      ctx.fillRect(0, o.y - o.bandH * 0.5, W, o.bandH);
+      ctx.strokeStyle = 'rgba(255,226,170,0.35)';
+      ctx.lineWidth = 2 * U;
+      for (let s = 0; s < 5; s++) {
+        const sy = o.y - o.bandH * 0.36 + s * (o.bandH * 0.18);
+        const sx = ((o.phase * 28 * o.dir + s * 95) % (W + 120) + (W + 120)) % (W + 120) - 60;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 55 * U * o.dir, sy); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (o.type === 'bloom') {
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.rotate(o.rot);
+      for (let p = 0; p < 5; p++) {
+        ctx.rotate((Math.PI * 2) / 5);
+        ctx.fillStyle = p % 2 === 0 ? '#d7263d' : '#ff5964';
+        ctx.beginPath();
+        ctx.ellipse(0, -o.r * 0.52, o.r * 0.36, o.r * 0.54, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffc23d';
+      ctx.beginPath(); ctx.arc(0, 0, o.r * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -1088,7 +1302,7 @@
     setText(elCow, 'w', String(save.cowries));
     const on = power > 0;
     if (last.p !== on) { last.p = on; powerBar.classList.toggle('hidden', !on); }
-    if (on) powerFill.style.width = (power / POWER_MAX * 100) + '%';
+    if (on) powerFill.style.width = (power / pepperMax() * 100) + '%';
   }
 
   // ---------------------------------------------------------------------------
@@ -1262,9 +1476,43 @@
   }
 
   // Kitchen
+  const upgradeBox = document.getElementById('upgradeBox');
   const skinGrid = document.getElementById('skinGrid');
   function renderKitchen() {
     document.getElementById('kitchenCowries').textContent = save.cowries;
+    const lvl = save.pepperLvl || 0;
+    const maxed = lvl >= PEPPER_COSTS.length;
+    const nextCost = maxed ? 0 : PEPPER_COSTS[lvl];
+    const secs = Math.round(pepperMax() / 60);
+
+    upgradeBox.innerHTML = '';
+    const uCard = document.createElement('button');
+    uCard.type = 'button';
+    uCard.className = 'upgrade-card' + (maxed ? ' maxed' : save.cowries < nextCost ? ' cant-afford' : '');
+    uCard.innerHTML = `
+      <div>
+        <div class="upgrade-title">Extra Ata Rodo (Lv ${lvl}/${PEPPER_COSTS.length})</div>
+        <div class="upgrade-sub">Pepper power lasts ${secs}s${maxed ? ' (Maxed)' : ` -> ${secs + 2}s`}</div>
+      </div>
+      <div class="upgrade-cost">${maxed ? 'Maxed' : `${nextCost} cowries`}</div>
+    `;
+    uCard.addEventListener('click', () => {
+      if (maxed) return;
+      if (save.cowries >= nextCost) {
+        save.cowries -= nextCost;
+        save.pepperLvl = lvl + 1;
+        persist();
+        renderKitchen();
+        tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
+        buzz(20);
+      } else {
+        uCard.classList.remove('shake'); void uCard.offsetWidth; uCard.classList.add('shake');
+        tone(160, 'sawtooth', 0.12, 0.05);
+        buzz(30);
+      }
+    });
+    upgradeBox.appendChild(uCard);
+
     skinGrid.innerHTML = '';
     for (const s of SKINS) {
       const owned = save.unlocked.includes(s.id);
