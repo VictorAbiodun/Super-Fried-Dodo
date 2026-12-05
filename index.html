@@ -69,16 +69,54 @@
     </div>
   </section>
 
-  <!-- Kitchen -->
+  <!-- Kitchen (Game Shop UI) -->
   <section class="screen hidden" id="kitchenScreen">
-    <div class="panel panel-wide">
-      <h2 class="screen-title">The kitchen</h2>
-      <p class="lede">Spend cowries on upgrades and new plantains. You have <strong class="cowrie-count" id="kitchenCowries">0</strong> cowries.</p>
-      <div class="upgrade-box" id="upgradeBox"></div>
-      <div class="skin-grid" id="skinGrid"></div>
-      <div class="actions">
+    <div class="panel shop-panel">
+      <header class="shop-top">
+        <button class="icon-btn" id="kitchenBackBtn" aria-label="Back to title">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h2 class="shop-heading">The Kitchen</h2>
+        <div class="hud-chip"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><span id="kitchenCowries">0</span></div>
+      </header>
+
+      <div class="shop-tabs" role="tablist">
+        <button type="button" class="shop-tab active" id="tabSkins" role="tab" aria-selected="true">Plantains</button>
+        <button type="button" class="shop-tab" id="tabUpgrades" role="tab" aria-selected="false">Power-Ups</button>
+      </div>
+
+      <!-- Tab 1: Hero Showcase + Roster Carousel -->
+      <div id="skinsPane" class="shop-pane">
+        <div class="showcase-stage">
+          <button type="button" class="stage-nav" id="prevSkinBtn" aria-label="Previous plantain">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="stage-center">
+            <span class="stage-tag" id="stageTag">Street Classic</span>
+            <canvas id="stageCanvas" width="300" height="300"></canvas>
+            <div class="stage-pedestal"></div>
+          </div>
+          <button type="button" class="stage-nav" id="nextSkinBtn" aria-label="Next plantain">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="stage-info">
+          <h3 class="stage-name" id="stageName">Golden Dodo</h3>
+          <p class="stage-desc" id="stageDesc">Classic sweet fried plantain.</p>
+          <button type="button" class="btn stage-action" id="stageActionBtn">Equipped</button>
+        </div>
+
+        <div class="roster-rail" id="skinGrid" aria-label="Plantain roster"></div>
+      </div>
+
+      <!-- Tab 2: Power-Up Upgrades -->
+      <div id="upgradesPane" class="shop-pane hidden">
+        <div class="upgrade-list" id="upgradeBox"></div>
+      </div>
+
+      <div class="shop-footer">
         <button class="btn btn-primary" id="kitchenStartBtn">Start a run</button>
-        <button class="btn btn-secondary" id="kitchenBackBtn">Back to title</button>
       </div>
     </div>
   </section>

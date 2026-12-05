@@ -9,12 +9,16 @@
   const SAVE_KEY = 'super_dodo_v2';
   const old = JSON.parse(localStorage.getItem('super_dodo_save') || 'null');
   const save = Object.assign(
-    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pepperLvl: 0 },
+    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pepperLvl: 0, emuLvl: 0, partyLvl: 0 },
     old ? { best: old.bestScore || 0, cowries: old.totalCowries || 0 } : {},
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
   );
   const PEPPER_COSTS = [35, 75, 140, 240, 400];
-  const pepperMax = () => 300 + (save.pepperLvl || 0) * 120; // 5s -> 7s -> 9s -> 11s -> 13s -> 15s
+  const EMU_COSTS = [40, 85, 150, 250, 380];
+  const PARTY_COSTS = [50, 100, 175, 280, 420];
+  const pepperMax = () => 300 + (save.pepperLvl || 0) * 120; // 5s -> 15s
+  const emuMax = () => 360 + (save.emuLvl || 0) * 96;       // 6s -> 14s
+  const partyMax = () => 480 + (save.partyLvl || 0) * 96;   // 8s -> 16s
   const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,23 +27,23 @@
   // Content
   // ---------------------------------------------------------------------------
   const SKINS = [
-    { id: 'dodo', name: 'Golden Dodo', desc: 'Classic sweet fried plantain.', cost: 0,
+    { id: 'dodo', name: 'Golden Dodo', tag: 'Street Classic', desc: 'Classic sweet fried plantain.', cost: 0,
       core: '#ffe27a', mid: '#f5a524', rim: '#8a3a0a', trail: '#ffc23d', spots: 'rgba(150,60,8,0.55)' },
-    { id: 'boli', name: 'Roasted Boli', desc: 'Charcoal-grilled, leaves embers.', cost: 15,
+    { id: 'boli', name: 'Roasted Boli', tag: 'Smoky Charcoal', desc: 'Charcoal-grilled crescent, leaves embers.', cost: 15,
       core: '#f7cf7a', mid: '#cf7f2e', rim: '#3a1808', trail: '#ff6a1a', spots: 'rgba(30,12,4,0.7)', grill: true },
-    { id: 'kpekere', name: 'Kpekere Chip', desc: 'Thin, crunchy and quick to spot.', cost: 30,
+    { id: 'kpekere', name: 'Kpekere Chip', tag: 'Crispy Chip', desc: 'Thin, crunchy wavy-cut plantain chip.', cost: 30,
       core: '#fff3b8', mid: '#f0cf5e', rim: '#b27b1c', trail: '#fff07a', spots: 'rgba(170,110,20,0.45)', thin: true },
-    { id: 'zobo', name: 'Zobo Glazed', desc: 'Hibiscus glaze with a red trail.', cost: 50,
+    { id: 'zobo', name: 'Zobo Glazed', tag: 'Hibiscus Glaze', desc: 'Glossy crimson hibiscus glaze & red trail.', cost: 50,
       core: '#ffcf86', mid: '#e0673a', rim: '#7a0f24', trail: '#e5383b', spots: 'rgba(120,10,30,0.55)', glaze: true },
-    { id: 'eagles', name: 'Green-White-Green', desc: 'Match-day dodo in national colours.', cost: 80,
+    { id: 'eagles', name: 'Green-White-Green', tag: 'Match Day', desc: 'Match-day dodo trimmed in national colours.', cost: 80,
       core: '#ffe27a', mid: '#f5a524', rim: '#0b6b3a', trail: '#1fa15a', spots: 'rgba(150,60,8,0.5)', flag: true },
-    { id: 'ata', name: 'Ata Rodo Dodo', desc: 'Fried in pepper sauce. Very hot.', cost: 120,
+    { id: 'ata', name: 'Ata Rodo Dodo', tag: 'Pepper Sauce', desc: 'Tossed in fiery scotch-bonnet sauce.', cost: 120,
       core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true },
-    { id: 'ikire', name: 'Dodo Ikire', desc: 'Osun spicy caramelized cluster.', cost: 160,
+    { id: 'ikire', name: 'Dodo Ikire', tag: 'Osun Delicacy', desc: 'Deeply caramelized over-ripe spicy dodo.', cost: 160,
       core: '#ffbe55', mid: '#b84a0c', rim: '#2b0d02', trail: '#ff7a1a', spots: 'rgba(40,10,2,0.8)' },
-    { id: 'gizdodo', name: 'Gizdodo', desc: 'Party-style peppered dodo & gizzard.', cost: 240,
+    { id: 'gizdodo', name: 'Gizdodo', tag: 'Party Legend', desc: 'Small-chops favourite in rich pepper glaze.', cost: 240,
       core: '#ffd166', mid: '#d94814', rim: '#611008', trail: '#ff4d2e', spots: 'rgba(130,20,10,0.75)', glaze: true },
-    { id: 'frittata', name: 'Plantain Frittata', desc: 'Golden brunch slice with bell pepper.', cost: 360,
+    { id: 'frittata', name: 'Plantain Frittata', tag: 'Brunch Crown', desc: 'Baked golden slice crowned with bell peppers.', cost: 360,
       core: '#fff2a6', mid: '#f2b705', rim: '#218344', trail: '#ffe066', spots: 'rgba(220,45,35,0.7)' }
   ];
 
@@ -412,7 +416,7 @@
   const svgReady = (key) => svgImgs[key] && svgImgs[key].complete && svgImgs[key].naturalWidth > 0;
 
   function buildSprites() {
-    const P = 22 * U;
+    const P = 25 * U;
     for (const s of SKINS) sprites['dodo_' + s.id] = spriteFrom(drawDodo, P, s);
     sprites.cowrie = spriteFrom(drawCowrie, 13 * U);
     sprites.pepper = spriteFrom(drawPepper, 15 * U);
@@ -635,16 +639,17 @@
         vx: rand(-0.35, 0.35) * U, vy: 0.88, fuse: rand(80, 140), minD: Infinity, paid: false
       });
     } else if (z === 1) {
-      // Detty December VI: Danfo Cross-Traffic Headlight Sweep
+      // Detty December VI: Eko Expressway Danfo Sweep
       const fromLeft = Math.random() < 0.5;
+      const w = 132 * U, h = 62 * U;
       obstacles.push({
         type: 'danfo',
-        x: fromLeft ? -45 * U : W + 45 * U,
-        y: rand(H * 0.25, H * 0.72),
-        w: 58 * U, h: 24 * U, r: 22 * U,
+        x: fromLeft ? -w * 0.75 : W + w * 0.75,
+        y: rand(H * 0.22, H * 0.66),
+        w, h, r: 30 * U,
         dir: fromLeft ? 1 : -1,
-        vx: (fromLeft ? 1 : -1) * rand(6.2, 8.0) * U,
-        warn: 52, phase: 0, minD: Infinity, paid: false
+        vx: (fromLeft ? 1 : -1) * rand(7.4, 9.0) * U,
+        warn: 64, phase: 0, minD: Infinity, paid: false
       });
     } else if (z === 2) {
       // Abuja Suya Strip: Spinning Suya Skewer
@@ -920,20 +925,24 @@
       }
 
       if (o.type === 'danfo') {
-        if (o.warn > 0) { o.warn--; o.phase += 0.35; continue; }
+        o.y += speed * 0.22;
+        if (o.warn > 0) { o.warn--; o.phase += 0.32; continue; }
         o.x += o.vx;
-        const d = Math.hypot(p.x - o.x, p.y - o.y);
-        if (d < o.r + p.r * 0.72) {
+        o.phase += 0.35;
+        const adx = Math.abs(p.x - o.x), ady = Math.abs(p.y - o.y);
+        const hitW = o.w * 0.41 + p.r * 0.5, hitH = o.h * 0.33 + p.r * 0.5;
+        if (adx < hitW && ady < hitH) {
           hitHazard(o, i, 'danfo');
           if (mode !== 'play') return;
           continue;
         }
-        o.minD = Math.min(o.minD, d - o.r - p.r * 0.72);
-        if (!o.paid && ((o.dir > 0 && o.x > p.x + o.w) || (o.dir < 0 && o.x < p.x - o.w))) {
+        const edgeD = Math.hypot(Math.max(0, adx - hitW), Math.max(0, ady - hitH));
+        o.minD = Math.min(o.minD, edgeD);
+        if (!o.paid && ((o.dir > 0 && o.x > p.x + o.w * 0.6) || (o.dir < 0 && o.x < p.x - o.w * 0.6))) {
           o.paid = true;
-          if (o.minD < 26 * U && o.minD > 0) payNearMiss(o);
+          if (o.minD < 28 * U && o.minD > 0) payNearMiss(o);
         }
-        if (o.x < -80 * U || o.x > W + 80 * U) obstacles.splice(i, 1);
+        if (o.x < -o.w || o.x > W + o.w || o.y > H + o.h) obstacles.splice(i, 1);
         continue;
       }
 
@@ -1121,7 +1130,7 @@
           buzz([10, 40, 10]);
           flash = 0.5;
         } else if (c.kind === 'emu') {
-          emuTimer = 360;
+          emuTimer = emuMax();
           drunkPopup = { text: 'PALM WINE CHILL!', sub: '50% Slow-Mo', life: 1.0 };
           burst(c.x, c.y, '#fff9eb', 16, 4);
           tone(260, 'sine', 0.3, 0.07, -60);
@@ -1133,13 +1142,13 @@
           tone(580, 'triangle', 0.2, 0.07, 180);
           buzz(15);
         } else if (c.kind === 'magnet') {
-          magnetTimer = 480;
+          magnetTimer = partyMax();
           burst(c.x, c.y, '#ffe599', 16, 4);
           floatText(c.x, c.y - 10, 'Garri Magnet!', '#ffe599');
           tone(660, 'sine', 0.22, 0.07, 240);
           buzz(15);
         } else if (c.kind === 'jollof') {
-          jollofTimer = 480;
+          jollofTimer = partyMax();
           comboTimer = Math.max(comboTimer, 200);
           burst(c.x, c.y, '#ff6a1a', 18, 4.5);
           floatText(c.x, c.y - 10, 'Party Jollof 2x!', '#ff9f43');
@@ -1433,25 +1442,88 @@
       ctx.beginPath(); ctx.arc(-o.r * 0.32, -o.r * 0.32, o.r * 0.18, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     } else if (o.type === 'danfo') {
+      // Cosmic Eko Expressway lane underneath the Danfo bus
+      const laneH = o.h * 0.92;
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 12, 6, 0.58)';
+      ctx.fillRect(0, o.y - laneH / 2, W, laneH);
+      ctx.strokeStyle = 'rgba(255, 225, 53, 0.35)';
+      ctx.lineWidth = 1.6 * U;
+      ctx.beginPath();
+      ctx.moveTo(0, o.y - laneH / 2); ctx.lineTo(W, o.y - laneH / 2);
+      ctx.moveTo(0, o.y + laneH / 2); ctx.lineTo(W, o.y + laneH / 2);
+      ctx.stroke();
+      ctx.save();
+      ctx.setLineDash([18 * U, 14 * U]);
+      ctx.lineDashOffset = -o.phase * 8 * o.dir;
+      ctx.strokeStyle = 'rgba(255, 225, 53, 0.28)';
+      ctx.beginPath(); ctx.moveTo(0, o.y); ctx.lineTo(W, o.y); ctx.stroke();
+      ctx.restore();
+
       if (o.warn > 0) {
-        const a = 0.35 + Math.abs(Math.sin(o.phase)) * 0.6;
-        const ex = o.dir > 0 ? 14 * U : W - 14 * U;
-        ctx.fillStyle = `rgba(255,194,61,${a})`;
-        ctx.beginPath(); ctx.arc(ex, o.y - 8 * U, 6 * U, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(ex, o.y + 8 * U, 6 * U, 0, Math.PI * 2); ctx.fill();
+        const a = 0.4 + Math.abs(Math.sin(o.phase)) * 0.55;
+        const fromLeft = o.dir > 0;
+        const ex = fromLeft ? 0 : W;
+        const beamG = ctx.createLinearGradient(ex, o.y, ex + (fromLeft ? 130 * U : -130 * U), o.y);
+        beamG.addColorStop(0, `rgba(255, 241, 118, ${a * 0.75})`);
+        beamG.addColorStop(1, 'rgba(255, 179, 0, 0)');
+        ctx.fillStyle = beamG;
+        ctx.beginPath();
+        ctx.moveTo(ex, o.y - laneH * 0.36);
+        ctx.lineTo(ex + (fromLeft ? 130 * U : -130 * U), o.y - laneH * 0.7);
+        ctx.lineTo(ex + (fromLeft ? 130 * U : -130 * U), o.y + laneH * 0.7);
+        ctx.lineTo(ex, o.y + laneH * 0.36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 225, 53, ${a})`;
+        ctx.font = `800 ${Math.round(11 * U)}px Unbounded, system-ui, sans-serif`;
+        ctx.textAlign = fromLeft ? 'left' : 'right';
+        ctx.fillText(fromLeft ? 'DANFO >>' : '<< DANFO', fromLeft ? 12 * U : W - 12 * U, o.y + 4 * U);
+        ctx.restore();
         return;
       }
+
+      // Speed streaks trailing behind rear bumper
+      ctx.strokeStyle = 'rgba(255, 200, 60, 0.45)';
+      ctx.lineWidth = 2 * U;
+      for (let s = -1; s <= 1; s++) {
+        const sy = o.y + s * o.h * 0.24;
+        const rearX = o.x - o.dir * o.w * 0.48;
+        ctx.beginPath();
+        ctx.moveTo(rearX, sy);
+        ctx.lineTo(rearX - o.dir * 38 * U, sy);
+        ctx.stroke();
+      }
+
       ctx.save();
       ctx.translate(o.x, o.y);
       if (svgReady('danfo')) {
-        if (o.dir < 0) ctx.scale(-1, 1);
-        const bw = o.w * 1.45, bh = bw * (150 / 320);
-        ctx.drawImage(svgImgs.danfo, -bw / 2, -bh / 2, bw, bh);
+        // Lagos Danfo Bus Obstacle.svg faces LEFT natively; flip when driving right (dir > 0)
+        if (o.dir > 0) ctx.scale(-1, 1);
+        ctx.drawImage(svgImgs.danfo, -o.w / 2, -o.h / 2, o.w, o.h);
+        if (o.dir > 0) {
+          // Un-mirror the "OSHODI - OKE" route sign when flipped
+          ctx.scale(-1, 1);
+          const sx = -o.w * 0.225, sy = o.h * 0.167, sw = o.w * 0.29, sh = o.h * 0.096;
+          ctx.fillStyle = '#141414';
+          ctx.strokeStyle = '#ffe135';
+          ctx.lineWidth = Math.max(1, o.w * 0.004);
+          roundRect(ctx, sx - sw / 2, sy - sh / 2, sw, sh, 1.5 * U);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffe135';
+          ctx.font = `800 ${Math.max(6, Math.round(o.h * 0.064))}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('OSHODI - OKE', sx, sy + 0.5);
+          ctx.textBaseline = 'alphabetic';
+        }
       } else {
         ctx.fillStyle = '#ffc23d';
-        roundRect(ctx, -o.w / 2, -o.h / 2, o.w, o.h, 6 * U);
+        roundRect(ctx, -o.w * 0.45, -o.h * 0.4, o.w * 0.9, o.h * 0.8, 6 * U);
         ctx.fill();
       }
+      ctx.restore();
       ctx.restore();
     } else if (o.type === 'skewer') {
       ctx.save();
@@ -1556,6 +1628,87 @@
     }
   }
 
+  // Fitted Shield Bubble layers (matches Shielded Plantain Character.svg for ALL plantain types)
+  function drawShieldBack(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    const aura = ctx.createRadialGradient(0, 0, r * 0.65, 0, 0, r * 1.24);
+    aura.addColorStop(0, 'rgba(0,229,204,0)');
+    aura.addColorStop(0.7, 'rgba(0,191,165,0.28)');
+    aura.addColorStop(1, 'rgba(100,255,218,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2); ctx.fill();
+
+    const fill = ctx.createRadialGradient(-r * 0.28, -r * 0.35, r * 0.08, 0, 0, r);
+    fill.addColorStop(0, 'rgba(167,255,235,0.32)');
+    fill.addColorStop(0.55, 'rgba(0,191,165,0.16)');
+    fill.addColorStop(0.86, 'rgba(0,105,92,0.48)');
+    fill.addColorStop(1, 'rgba(100,255,218,0.85)');
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(100,255,218,0.22)';
+    ctx.lineWidth = 1.1 * U;
+    for (const ang of [-0.56, 0.56]) {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.94, r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawShieldFront(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Enamel rim
+    const rim = ctx.createLinearGradient(-r, -r, r, r);
+    rim.addColorStop(0, '#ffffff');
+    rim.addColorStop(0.45, '#64ffda');
+    rim.addColorStop(0.8, '#00897b');
+    rim.addColorStop(1, '#a7ffeb');
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 2.4 * U;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+    // Rotating dashed inner ring
+    ctx.save();
+    ctx.rotate(timeAlive * 0.02);
+    ctx.strokeStyle = 'rgba(167,255,235,0.82)';
+    ctx.lineWidth = 1.2 * U;
+    ctx.setLineDash([10 * U, 4 * U, 3 * U, 4 * U]);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Two banana-leaf accents on opposite sides of the rim
+    for (const [lx, ly] of [[-r * 0.74, r * 0.62], [r * 0.74, -r * 0.62]]) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(0.66);
+      ctx.fillStyle = '#43a047';
+      ctx.strokeStyle = '#a7ffeb';
+      ctx.lineWidth = 1 * U;
+      ctx.beginPath();
+      ctx.moveTo(-9 * U, 0);
+      ctx.bezierCurveTo(-4 * U, -4.5 * U, 4.5 * U, -4.5 * U, 10 * U, 0);
+      ctx.bezierCurveTo(4.5 * U, 4 * U, -4 * U, 4 * U, -9 * U, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#dcedc8';
+      ctx.beginPath(); ctx.moveTo(-7.5 * U, 0); ctx.lineTo(8.5 * U, 0); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Curved white top-left glare highlight
+    ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+    ctx.lineWidth = 2.8 * U;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.78, Math.PI * 1.08, Math.PI * 1.44);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawPlayer() {
     const skin = currentSkin();
     const p = player;
@@ -1570,15 +1723,6 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    if (shieldHits > 0) {
-      ctx.strokeStyle = 'rgba(46,196,182,0.85)';
-      ctx.fillStyle = 'rgba(46,196,182,0.12)';
-      ctx.lineWidth = 2.5 * U;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * 1.55, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
     if (nitroTimer > 0) {
       const pulse = 1 + Math.sin(timeAlive * 0.45) * 0.1;
       ctx.strokeStyle = 'rgba(0,212,255,0.92)';
@@ -1595,13 +1739,22 @@
       ctx.stroke();
     }
     if (invulnTimer > 0 && Math.floor(invulnTimer / 4) % 2) ctx.globalAlpha = 0.45;
-    if (shieldHits > 0 && svgReady('shielded')) {
-      const sz = 78 * U;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.tilt);
-      ctx.drawImage(svgImgs.shielded, -sz / 2, -sz / 2, sz, sz);
-      ctx.restore();
+
+    if (shieldHits > 0) {
+      if (skin.id === 'dodo' && svgReady('shielded')) {
+        const sz = 80 * U;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.tilt);
+        ctx.drawImage(svgImgs.shielded, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      } else {
+        // Fitted shield bubble sized snugly to the equipped plantain shape
+        const bR = (skin.thin ? 31 : skin.grill ? 36 : 34) * U;
+        drawShieldBack(p.x, p.y, bR);
+        blit(sprites['dodo_' + skin.id], p.x, p.y, p.tilt);
+        drawShieldFront(p.x, p.y, bR);
+      }
     } else if (skin.id === 'dodo' && svgReady('dodo')) {
       const sz = 68 * U;
       ctx.save();
@@ -1660,6 +1813,7 @@
     if (n === 6) acc = 0;
     draw();
     updateHud();
+    if (!screens.kitchen.classList.contains('hidden')) drawStagePreview(now);
     requestAnimationFrame(frame);
   }
 
@@ -1791,81 +1945,260 @@
     renderBoard([], 'Could not reach the Vercel leaderboard right now.');
   }
 
-  // Kitchen
+  // Kitchen (Arcade Showcase Shop + Tabs)
   const upgradeBox = document.getElementById('upgradeBox');
   const skinGrid = document.getElementById('skinGrid');
-  function renderKitchen() {
-    document.getElementById('kitchenCowries').textContent = save.cowries;
-    const lvl = save.pepperLvl || 0;
-    const maxed = lvl >= PEPPER_COSTS.length;
-    const nextCost = maxed ? 0 : PEPPER_COSTS[lvl];
-    const secs = Math.round(pepperMax() / 60);
+  const stageCanvas = document.getElementById('stageCanvas');
+  const stageTag = document.getElementById('stageTag');
+  const stageName = document.getElementById('stageName');
+  const stageDesc = document.getElementById('stageDesc');
+  const stageActionBtn = document.getElementById('stageActionBtn');
+  const tabSkins = document.getElementById('tabSkins');
+  const tabUpgrades = document.getElementById('tabUpgrades');
+  const skinsPane = document.getElementById('skinsPane');
+  const upgradesPane = document.getElementById('upgradesPane');
 
+  let previewIdx = 0;
+
+  function setShopTab(tab) {
+    const isSkins = tab === 'skins';
+    tabSkins.classList.toggle('active', isSkins);
+    tabSkins.setAttribute('aria-selected', String(isSkins));
+    tabUpgrades.classList.toggle('active', !isSkins);
+    tabUpgrades.setAttribute('aria-selected', String(!isSkins));
+    skinsPane.classList.toggle('hidden', !isSkins);
+    upgradesPane.classList.toggle('hidden', isSkins);
+  }
+
+  function drawStagePreview(now) {
+    const s = SKINS[previewIdx] || SKINS[0];
+    const g = stageCanvas.getContext('2d');
+    const S = stageCanvas.width;
+    g.clearRect(0, 0, S, S);
+    const t = reducedMotion ? 0 : now * 0.0028;
+    const bob = Math.sin(t) * S * 0.032;
+    const tilt = Math.sin(t * 0.7) * 0.1;
+
+    // Ambient sparkles around the showcase stage
+    g.save();
+    for (let i = 0; i < 6; i++) {
+      const a = i * (Math.PI / 3) + t * 0.35;
+      const r = S * 0.36 + Math.sin(t + i) * S * 0.025;
+      const sx = S / 2 + Math.cos(a) * r, sy = S / 2 + Math.sin(a) * r * 0.75;
+      g.fillStyle = s.trail;
+      g.globalAlpha = 0.35 + Math.abs(Math.sin(t * 1.5 + i)) * 0.5;
+      g.beginPath(); g.arc(sx, sy, 3.2, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+
+    g.save();
+    g.translate(S / 2, S * 0.48 + bob);
+    g.rotate(tilt);
+    if (s.id === 'dodo' && svgReady('dodo')) {
+      const sz = S * 0.72;
+      g.drawImage(svgImgs.dodo, -sz / 2, -sz / 2, sz, sz);
+    } else {
+      drawDodo(g, 0, 0, S * 0.27, s);
+    }
+    g.restore();
+  }
+
+  function updateStageMeta() {
+    const s = SKINS[previewIdx] || SKINS[0];
+    const owned = save.unlocked.includes(s.id);
+    const equipped = save.skin === s.id;
+    stageTag.textContent = s.tag || 'Plantain';
+    stageName.textContent = s.name;
+    stageDesc.textContent = s.desc;
+    stageCanvas.classList.toggle('locked', !owned);
+
+    stageActionBtn.className = 'btn stage-action';
+    if (equipped) {
+      stageActionBtn.classList.add('is-equipped');
+      stageActionBtn.textContent = 'Equipped ✓';
+    } else if (owned) {
+      stageActionBtn.classList.add('is-equip');
+      stageActionBtn.textContent = `Equip ${s.name}`;
+    } else if (save.cowries >= s.cost) {
+      stageActionBtn.classList.add('is-unlock');
+      stageActionBtn.textContent = `Unlock · ${s.cost} cowries`;
+    } else {
+      stageActionBtn.classList.add('is-unlock', 'cant-afford');
+      stageActionBtn.textContent = `Unlock · ${s.cost} cowries (Need ${s.cost - save.cowries})`;
+    }
+    drawStagePreview(performance.now());
+  }
+
+  function renderUpgrades() {
     upgradeBox.innerHTML = '';
-    const uCard = document.createElement('button');
-    uCard.type = 'button';
-    uCard.className = 'upgrade-card' + (maxed ? ' maxed' : save.cowries < nextCost ? ' cant-afford' : '');
-    uCard.innerHTML = `
-      <div>
-        <div class="upgrade-title">Extra Ata Rodo (Lv ${lvl}/${PEPPER_COSTS.length})</div>
-        <div class="upgrade-sub">Pepper power lasts ${secs}s${maxed ? ' (Maxed)' : ` -> ${secs + 2}s`}</div>
-      </div>
-      <div class="upgrade-cost">${maxed ? 'Maxed' : `${nextCost} cowries`}</div>
-    `;
-    uCard.addEventListener('click', () => {
-      if (maxed) return;
-      if (save.cowries >= nextCost) {
-        save.cowries -= nextCost;
-        save.pepperLvl = lvl + 1;
-        persist();
-        renderKitchen();
-        tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
-        buzz(20);
-      } else {
-        uCard.classList.remove('shake'); void uCard.offsetWidth; uCard.classList.add('shake');
-        tone(160, 'sawtooth', 0.12, 0.05);
-        buzz(30);
+    const defs = [
+      {
+        key: 'pepperLvl',
+        title: 'Extra Ata Rodo',
+        costs: PEPPER_COSTS,
+        curS: Math.round(pepperMax() / 60),
+        stepS: 2,
+        unit: 'Pepper smash',
+        iconSvg: null
+      },
+      {
+        key: 'emuLvl',
+        title: 'Fresh Tap Emu',
+        costs: EMU_COSTS,
+        curS: Math.round(emuMax() / 60),
+        stepS: 1.6,
+        unit: 'Palm Wine slow-mo',
+        iconSvg: SVG_FILES.emu
+      },
+      {
+        key: 'partyLvl',
+        title: 'Party Jollof & Garri',
+        costs: PARTY_COSTS,
+        curS: Math.round(partyMax() / 60),
+        stepS: 1.6,
+        unit: '2x Score & Magnet',
+        iconSvg: SVG_FILES.jollof
       }
-    });
-    upgradeBox.appendChild(uCard);
+    ];
 
-    skinGrid.innerHTML = '';
-    for (const s of SKINS) {
-      const owned = save.unlocked.includes(s.id);
-      const equipped = save.skin === s.id;
+    for (const u of defs) {
+      const lvl = save[u.key] || 0;
+      const maxed = lvl >= u.costs.length;
+      const nextCost = maxed ? 0 : u.costs[lvl];
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'skin-card' + (equipped ? ' equipped' : '') + (owned ? '' : ' locked') + (!owned && save.cowries < s.cost ? ' cant-afford' : '');
-      const cnv = document.createElement('canvas');
-      cnv.width = cnv.height = 144;
-      paintPreview(cnv, 'dodo', s);
-      card.appendChild(cnv);
-      card.insertAdjacentHTML('beforeend',
-        `<div class="skin-name">${s.name}</div><div class="skin-desc">${s.desc}</div>` +
-        `<div class="skin-status">${equipped ? 'Equipped' : owned ? 'Tap to equip' : `Unlock for ${s.cost} cowries`}</div>`);
+      card.className = 'upgrade-card' + (maxed ? ' maxed' : save.cowries < nextCost ? ' cant-afford' : '');
+
+      let iconEl;
+      if (u.iconSvg) {
+        iconEl = document.createElement('img');
+        iconEl.className = 'upgrade-icon';
+        iconEl.src = '/' + encodeURIComponent(u.iconSvg);
+        iconEl.alt = '';
+      } else {
+        iconEl = document.createElement('canvas');
+        iconEl.width = iconEl.height = 80;
+        iconEl.className = 'upgrade-icon';
+        drawPepper(iconEl.getContext('2d'), 40, 40, 26);
+      }
+
+      const pips = Array.from({ length: u.costs.length }, (_, i) =>
+        `<span class="upgrade-pip${i < lvl ? ' filled' : ''}"></span>`
+      ).join('');
+
+      const nextTxt = maxed ? `${u.curS}s (Maxed)` : `${u.curS}s -> ${Math.round(u.curS + u.stepS)}s`;
+      const body = document.createElement('div');
+      body.className = 'upgrade-body';
+      body.innerHTML = `
+        <div class="upgrade-title">${u.title}</div>
+        <div class="upgrade-sub">${u.unit}: ${nextTxt}</div>
+        <div class="upgrade-pips">${pips}</div>
+      `;
+
+      const costEl = document.createElement('div');
+      costEl.className = 'upgrade-cost';
+      costEl.textContent = maxed ? 'Maxed' : `${nextCost} cowries`;
+
+      card.append(iconEl, body, costEl);
       card.addEventListener('click', () => {
-        if (owned) {
-          save.skin = s.id;
-          tone(620, 'sine', 0.08, 0.05);
-        } else if (save.cowries >= s.cost) {
-          save.cowries -= s.cost;
-          save.unlocked.push(s.id);
-          save.skin = s.id;
+        if (maxed) return;
+        if (save.cowries >= nextCost) {
+          save.cowries -= nextCost;
+          save[u.key] = lvl + 1;
+          persist();
+          renderKitchen();
           tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
           buzz(20);
         } else {
           card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
           tone(160, 'sawtooth', 0.12, 0.05);
           buzz(30);
-          return;
         }
-        persist();
-        renderKitchen();
       });
-      skinGrid.appendChild(card);
+      upgradeBox.appendChild(card);
     }
   }
-  function openKitchen() { mode = 'title'; hud.classList.add('hidden'); renderKitchen(); show('kitchen'); }
+
+  function renderKitchen() {
+    document.getElementById('kitchenCowries').textContent = save.cowries;
+    renderUpgrades();
+
+    skinGrid.innerHTML = '';
+    SKINS.forEach((s, idx) => {
+      const owned = save.unlocked.includes(s.id);
+      const equipped = save.skin === s.id;
+      const isPrev = idx === previewIdx;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'skin-card'
+        + (isPrev ? ' previewing' : '')
+        + (equipped ? ' equipped' : '')
+        + (owned ? '' : ' locked')
+        + (!owned && save.cowries < s.cost ? ' cant-afford' : '');
+      const cnv = document.createElement('canvas');
+      cnv.width = cnv.height = 112;
+      paintPreview(cnv, 'dodo', s);
+      card.appendChild(cnv);
+      const badge = equipped ? 'Equipped' : owned ? 'Owned' : `${s.cost}`;
+      card.insertAdjacentHTML('beforeend', `<span class="skin-badge">${badge}</span>`);
+      card.addEventListener('click', () => {
+        previewIdx = idx;
+        tone(540, 'sine', 0.06, 0.04);
+        renderKitchen();
+        card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+      skinGrid.appendChild(card);
+    });
+
+    updateStageMeta();
+  }
+
+  stageActionBtn.addEventListener('click', () => {
+    const s = SKINS[previewIdx] || SKINS[0];
+    const owned = save.unlocked.includes(s.id);
+    if (save.skin === s.id) return;
+    if (owned) {
+      save.skin = s.id;
+      tone(620, 'sine', 0.08, 0.05);
+    } else if (save.cowries >= s.cost) {
+      save.cowries -= s.cost;
+      save.unlocked.push(s.id);
+      save.skin = s.id;
+      tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
+      buzz(20);
+    } else {
+      stageActionBtn.classList.remove('shake'); void stageActionBtn.offsetWidth; stageActionBtn.classList.add('shake');
+      tone(160, 'sawtooth', 0.12, 0.05);
+      buzz(30);
+      return;
+    }
+    persist();
+    renderKitchen();
+  });
+
+  document.getElementById('prevSkinBtn').addEventListener('click', () => {
+    previewIdx = (previewIdx - 1 + SKINS.length) % SKINS.length;
+    tone(520, 'sine', 0.05, 0.04);
+    renderKitchen();
+    skinGrid.children[previewIdx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  });
+  document.getElementById('nextSkinBtn').addEventListener('click', () => {
+    previewIdx = (previewIdx + 1) % SKINS.length;
+    tone(520, 'sine', 0.05, 0.04);
+    renderKitchen();
+    skinGrid.children[previewIdx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  });
+  tabSkins.addEventListener('click', () => { setShopTab('skins'); tone(520, 'sine', 0.05, 0.04); });
+  tabUpgrades.addEventListener('click', () => { setShopTab('upgrades'); tone(520, 'sine', 0.05, 0.04); });
+
+  function openKitchen() {
+    mode = 'title';
+    hud.classList.add('hidden');
+    previewIdx = Math.max(0, SKINS.findIndex((s) => s.id === save.skin));
+    setShopTab('skins');
+    renderKitchen();
+    show('kitchen');
+  }
 
   // Buttons
   const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
