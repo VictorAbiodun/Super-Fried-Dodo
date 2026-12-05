@@ -51,6 +51,14 @@
     { name: 'Northern Harmattan', top: '#2e2012', bot: '#120a04', neb: ['rgba(242,193,78,0.22)', 'rgba(200,150,90,0.20)'], star: '255,240,210' },
     { name: 'Calabar Carnival', top: '#2c0611', bot: '#0e0205', neb: ['rgba(215,38,61,0.28)', 'rgba(31,161,90,0.16)'], star: '255,215,215' }
   ];
+  const SECRET_ZONES = [
+    { name: 'Zik & Balewa Dawn', top: '#0e2918', bot: '#040d07', neb: ['rgba(31,161,90,0.28)', 'rgba(255,194,61,0.18)'], star: '235,255,240' },
+    { name: 'OBJ Reform Belt', top: '#2b0914', bot: '#0c0306', neb: ['rgba(215,38,61,0.28)', 'rgba(255,194,61,0.16)'], star: '255,225,230' },
+    { name: 'Yar\'Adua Calm', top: '#0c2420', bot: '#040a09', neb: ['rgba(46,196,182,0.24)', 'rgba(255,244,224,0.12)'], star: '220,255,245' },
+    { name: 'GEJ Riverine', top: '#0a1f2c', bot: '#03080d', neb: ['rgba(40,165,210,0.26)', 'rgba(245,165,36,0.15)'], star: '220,240,255' },
+    { name: 'Buhari Next Level', top: '#1d2212', bot: '#070904', neb: ['rgba(120,165,50,0.24)', 'rgba(255,194,61,0.12)'], star: '240,250,220' },
+    { name: 'Tinubu Renewed Hope', top: '#2a0718', bot: '#0d0207', neb: ['rgba(255,77,141,0.26)', 'rgba(255,194,61,0.20)'], star: '255,220,240' }
+  ];
   const ZONE_LENGTH = 4200; // distance units per zone
 
   const CAUSES = {
@@ -313,6 +321,128 @@
     g.restore();
   }
 
+  function drawCalabash(g, cx, cy, s) { // Palm Wine (Emu) gourd
+    g.save();
+    g.translate(cx, cy);
+    g.shadowColor = 'rgba(255,244,210,0.85)';
+    g.shadowBlur = s * 0.55;
+    // wooden gourd bowl
+    const bowl = g.createRadialGradient(-s * 0.2, s * 0.1, s * 0.05, 0, s * 0.15, s);
+    bowl.addColorStop(0, '#d99a4e');
+    bowl.addColorStop(0.7, '#9c5b1e');
+    bowl.addColorStop(1, '#592e08');
+    g.fillStyle = bowl;
+    g.beginPath();
+    g.ellipse(0, s * 0.16, s * 0.86, s * 0.68, 0, 0, Math.PI * 2);
+    g.fill();
+    g.shadowBlur = 0;
+    // frothy white palm wine rim
+    g.fillStyle = '#fff9eb';
+    g.beginPath();
+    g.ellipse(0, -s * 0.22, s * 0.72, s * 0.28, 0, 0, Math.PI * 2);
+    g.fill();
+    // foam bubbles
+    g.fillStyle = '#f2e2be';
+    for (const [bx, by, br] of [[-0.25, -0.25, 0.1], [0.22, -0.2, 0.08], [0, -0.32, 0.07]]) {
+      g.beginPath(); g.arc(bx * s, by * s, br * s, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+
+  function drawShieldItem(g, cx, cy, s) { // Banana-leaf / Enamel shield
+    g.save();
+    g.translate(cx, cy);
+    g.shadowColor = 'rgba(46,196,182,0.9)';
+    g.shadowBlur = s * 0.6;
+    const sh = g.createRadialGradient(-s * 0.2, -s * 0.2, s * 0.1, 0, 0, s);
+    sh.addColorStop(0, '#9bf6ec');
+    sh.addColorStop(0.65, '#2ec4b6');
+    sh.addColorStop(1, '#0b6b63');
+    g.fillStyle = sh;
+    g.beginPath();
+    g.moveTo(0, -s * 0.9);
+    g.bezierCurveTo(s * 0.8, -s * 0.75, s * 0.85, s * 0.1, 0, s * 0.92);
+    g.bezierCurveTo(-s * 0.85, s * 0.1, -s * 0.8, -s * 0.75, 0, -s * 0.9);
+    g.closePath();
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = '#e0fffb';
+    g.lineWidth = s * 0.1;
+    g.stroke();
+    g.restore();
+  }
+
+  function drawGarri(g, cx, cy, s) { // Ijebu Garri magnet bowl
+    g.save();
+    g.translate(cx, cy);
+    g.shadowColor = 'rgba(255,215,100,0.85)';
+    g.shadowBlur = s * 0.55;
+    g.fillStyle = '#2ec4b6';
+    g.beginPath();
+    g.arc(0, s * 0.05, s * 0.82, 0, Math.PI);
+    g.closePath();
+    g.fill();
+    g.shadowBlur = 0;
+    // garri granules mound
+    g.fillStyle = '#ffe599';
+    g.beginPath();
+    g.ellipse(0, s * 0.05, s * 0.78, s * 0.34, 0, Math.PI, 0);
+    g.fill();
+    // groundnut specks
+    g.fillStyle = '#9c5b1e';
+    for (const [gx, gy] of [[-0.25, -0.05], [0.2, -0.1], [0, -0.18], [0.35, 0]]) {
+      g.beginPath(); g.arc(gx * s, gy * s, s * 0.08, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+
+  function drawJollof(g, cx, cy, s) { // Party Jollof pot
+    g.save();
+    g.translate(cx, cy);
+    g.shadowColor = 'rgba(255,106,26,0.9)';
+    g.shadowBlur = s * 0.6;
+    g.fillStyle = '#3b424c';
+    g.beginPath();
+    g.roundRect ? g.roundRect(-s * 0.76, -s * 0.25, s * 1.52, s * 0.95, s * 0.28) : roundRect(g, -s * 0.76, -s * 0.25, s * 1.52, s * 0.95, s * 0.28);
+    g.fill();
+    g.shadowBlur = 0;
+    // jollof rice mound
+    const r = g.createRadialGradient(0, -s * 0.3, s * 0.05, 0, -s * 0.25, s * 0.75);
+    r.addColorStop(0, '#ff8a3d');
+    r.addColorStop(1, '#c92a1d');
+    g.fillStyle = r;
+    g.beginPath();
+    g.ellipse(0, -s * 0.24, s * 0.7, s * 0.3, 0, Math.PI, 0);
+    g.fill();
+    g.restore();
+  }
+
+  function drawNitro(g, cx, cy, s) { // Okada Nitro super boost (lightning bolt)
+    g.save();
+    g.translate(cx, cy);
+    g.shadowColor = 'rgba(0,229,255,0.95)';
+    g.shadowBlur = s * 0.7;
+    const lg = g.createLinearGradient(-s, -s, s, s);
+    lg.addColorStop(0, '#80f5ff');
+    lg.addColorStop(0.55, '#00d4ff');
+    lg.addColorStop(1, '#ffc23d');
+    g.fillStyle = lg;
+    g.beginPath();
+    g.moveTo(s * 0.15, -s * 0.95);
+    g.lineTo(-s * 0.52, s * 0.05);
+    g.lineTo(0, s * 0.05);
+    g.lineTo(-s * 0.2, s * 0.95);
+    g.lineTo(s * 0.56, -s * 0.08);
+    g.lineTo(s * 0.04, -s * 0.08);
+    g.closePath();
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = s * 0.07;
+    g.stroke();
+    g.restore();
+  }
+
   function roundRect(g, x, y, w, h, r) {
     g.beginPath();
     g.moveTo(x + r, y);
@@ -340,6 +470,11 @@
     sprites.cowrie = spriteFrom(drawCowrie, 13 * U);
     sprites.pepper = spriteFrom(drawPepper, 15 * U);
     sprites.bite = spriteFrom(drawBite, 10 * U);
+    sprites.emu = spriteFrom(drawCalabash, 15 * U);
+    sprites.shield = spriteFrom(drawShieldItem, 14 * U);
+    sprites.magnet = spriteFrom(drawGarri, 14 * U);
+    sprites.jollof = spriteFrom(drawJollof, 14 * U);
+    sprites.nitro = spriteFrom(drawNitro, 15 * U);
   }
 
   function blit(sprite, x, y, rot = 0, scale = 1, alpha = 1) {
@@ -366,33 +501,36 @@
   // Backgrounds
   // ---------------------------------------------------------------------------
   const bgCache = [];
+  const bgSecretCache = [];
+  function renderZoneBg(z, seedBase) {
+    const scale = 0.5;
+    const c = makeCanvas(1);
+    c.width = Math.ceil(W * scale);
+    c.height = Math.ceil(H * scale);
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, c.height);
+    grad.addColorStop(0, z.top);
+    grad.addColorStop(1, z.bot);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, c.width, c.height);
+    let seed = seedBase;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 6; i++) {
+      const x = rnd() * c.width, y = rnd() * c.height;
+      const r = (0.35 + rnd() * 0.45) * Math.max(c.width, c.height);
+      const ng = g.createRadialGradient(x, y, 0, x, y, r);
+      ng.addColorStop(0, z.neb[i % 2]);
+      ng.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = ng;
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    return c;
+  }
   function buildBackgrounds() {
     bgCache.length = 0;
-    const scale = 0.5; // nebulae are soft; half-res is plenty
-    ZONES.forEach((z, zi) => {
-      const c = makeCanvas(1);
-      c.width = Math.ceil(W * scale);
-      c.height = Math.ceil(H * scale);
-      const g = c.getContext('2d');
-      const grad = g.createLinearGradient(0, 0, 0, c.height);
-      grad.addColorStop(0, z.top);
-      grad.addColorStop(1, z.bot);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, c.width, c.height);
-      // seeded blobs so each zone looks stable
-      let seed = 1234 + zi * 99;
-      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      for (let i = 0; i < 6; i++) {
-        const x = rnd() * c.width, y = rnd() * c.height;
-        const r = (0.35 + rnd() * 0.45) * Math.max(c.width, c.height);
-        const ng = g.createRadialGradient(x, y, 0, x, y, r);
-        ng.addColorStop(0, z.neb[i % 2]);
-        ng.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = ng;
-        g.fillRect(0, 0, c.width, c.height);
-      }
-      bgCache.push(c);
-    });
+    bgSecretCache.length = 0;
+    ZONES.forEach((z, zi) => bgCache.push(renderZoneBg(z, 1234 + zi * 99)));
+    SECRET_ZONES.forEach((z, zi) => bgSecretCache.push(renderZoneBg(z, 7777 + zi * 131)));
   }
 
   let stars = [];
@@ -468,8 +606,11 @@
   let obstacles = [], pickups = [], particles = [], texts = [];
   let score = 0, combo = 1, comboTimer = 0, runCowries = 0;
   let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1;
-  let spawnT = 0, pickupT = 0, streakT = 0;
+  let spawnT = 0, pickupT = 0, streakT = 0, wormholeT = 0;
   let power = 0;
+  let emuTimer = 0, shieldHits = 0, magnetTimer = 0, jollofTimer = 0, nitroTimer = 0, invulnTimer = 0;
+  let inSecret = false, secretTimer = 0, secretZoneIdx = 0, secretStepT = 0;
+  let drunkPopup = null;
   let shake = 0, flash = 0, dyingT = 0, deathCause = 'meteor';
   let timeAlive = 0;
 
@@ -490,8 +631,10 @@
     obstacles = []; pickups = []; particles = []; texts = [];
     score = 0; combo = 1; comboTimer = 0; runCowries = 0;
     distance = 0; zoneIdx = 0; prevZone = 0; zoneFade = 1;
-    spawnT = 40; pickupT = 20; streakT = 900;
-    power = 0; shake = 0; flash = 0; timeAlive = 0;
+    spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
+    power = 0; emuTimer = 0; shieldHits = 0; magnetTimer = 0; jollofTimer = 0; nitroTimer = 0; invulnTimer = 0;
+    inSecret = false; secretTimer = 0; secretZoneIdx = 0; secretStepT = 0; drunkPopup = null;
+    shake = 0; flash = 0; timeAlive = 0;
     speed = baseSpeed();
     mode = 'play';
     show(null);
@@ -590,8 +733,13 @@
   function spawnPickup() {
     const roll = Math.random();
     let kind = 'bite';
-    if (roll > 0.94 && power === 0) kind = 'pepper';
-    else if (roll > 0.8) kind = 'cowrie';
+    if (roll > 0.965 && nitroTimer === 0) kind = 'nitro';
+    else if (roll > 0.94 && power === 0) kind = 'pepper';
+    else if (roll > 0.915 && emuTimer === 0) kind = 'emu';
+    else if (roll > 0.89 && shieldHits === 0) kind = 'shield';
+    else if (roll > 0.865 && magnetTimer === 0) kind = 'magnet';
+    else if (roll > 0.84 && jollofTimer === 0) kind = 'jollof';
+    else if (roll > 0.72) kind = 'cowrie';
     if (kind === 'bite' && Math.random() < 0.55) {
       // a short line of bites, like a trail to follow
       const x0 = rand(40 * U, W - 40 * U), dx = rand(-14, 14) * U;
@@ -599,6 +747,14 @@
       return;
     }
     pickups.push({ kind, x: rand(30 * U, W - 30 * U), y: -24, ph: rand(0, 6) });
+  }
+
+  function spawnWormhole() {
+    const r = 34 * U;
+    obstacles.push({
+      type: 'wormhole', x: rand(r + 24, W - r - 24), y: -r * 2.5, r,
+      vy: 0.75, rot: 0, minD: Infinity, paid: true
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -697,19 +853,55 @@
     player.vx *= 0.6;
 
     // progression
-    distance += speed / sy;
-    speed = baseSpeed();
-    score += combo;
-    if (comboTimer > 0 && --comboTimer === 0) combo = 1;
+    const speedMult = nitroTimer > 0 ? 2.75 : emuTimer > 0 ? 0.5 : 1;
+    distance += (speed / sy);
+    speed = baseSpeed() * speedMult;
+    score += combo * (jollofTimer > 0 ? 2 : 1);
+    if (jollofTimer === 0 && comboTimer > 0 && --comboTimer === 0) combo = 1;
     if (power > 0) power--;
+    if (emuTimer > 0) emuTimer--;
+    if (magnetTimer > 0) magnetTimer--;
+    if (jollofTimer > 0) jollofTimer--;
+    if (nitroTimer > 0) nitroTimer--;
+    if (invulnTimer > 0) invulnTimer--;
+    if (drunkPopup) {
+      drunkPopup.life -= 0.014;
+      if (drunkPopup.life <= 0) drunkPopup = null;
+    }
     if (shake > 0) shake *= 0.88;
     if (flash > 0) flash -= 0.05;
 
-    const z = Math.floor(distance / ZONE_LENGTH) % ZONES.length;
-    if (z !== zoneIdx) {
-      prevZone = zoneIdx; zoneIdx = z; zoneFade = 0;
-      banner(ZONES[z].name, 'Zone ' + (Math.floor(distance / ZONE_LENGTH) + 1));
-      tone(520, 'triangle', 0.25, 0.06, 260);
+    if (inSecret) {
+      if (--secretStepT <= 0) {
+        secretStepT = 175;
+        prevZone = secretZoneIdx;
+        secretZoneIdx = (secretZoneIdx + 1) % SECRET_ZONES.length;
+        zoneFade = 0;
+        banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
+        tone(640, 'triangle', 0.2, 0.06, 200);
+      }
+      if (--secretTimer <= 0) {
+        // Randomly pull player back to normal game
+        inSecret = false;
+        obstacles = [];
+        invulnTimer = 75;
+        zoneFade = 0;
+        flash = 0.7;
+        banner(ZONES[zoneIdx].name, 'Returned to Lagos Space');
+        tone(440, 'sine', 0.3, 0.08, -180);
+        floatText(player.x, player.y - 30 * U, 'Pulled back!', '#ff4d8d');
+      }
+    } else {
+      const z = Math.floor(distance / ZONE_LENGTH) % ZONES.length;
+      if (z !== zoneIdx) {
+        prevZone = zoneIdx; zoneIdx = z; zoneFade = 0;
+        banner(ZONES[z].name, 'Zone ' + (Math.floor(distance / ZONE_LENGTH) + 1));
+        tone(520, 'triangle', 0.25, 0.06, 260);
+      }
+      if (distance > 1600 && --wormholeT <= 0) {
+        spawnWormhole();
+        wormholeT = Math.round(rand(850, 1450));
+      }
     }
 
     // trail
@@ -723,7 +915,7 @@
     const difficulty = Math.min(1, distance / 30000);
     if (--spawnT <= 0) {
       const r = Math.random();
-      if (r < 0.28) spawnZoneHazard(zoneIdx);
+      if (r < 0.28) spawnZoneHazard(inSecret ? (secretZoneIdx % ZONES.length) : zoneIdx);
       else if (distance > 2500 && r < 0.4) spawnVortex();
       else spawnMeteor();
       spawnT = Math.round(rand(34, 56) * (1 - difficulty * 0.5));
@@ -771,8 +963,7 @@
         const inGap = p.x - p.r * 0.6 > gl && p.x + p.r * 0.6 < gr;
         if (dy < o.h / 2 + p.r * 0.6) {
           if (!inGap) {
-            if (power > 0) { smash(o, i, p.x, o.y); continue; }
-            return die('streak');
+            return hitHazard(o, i, 'streak') ? undefined : undefined;
           }
           o.minD = Math.min(o.minD, p.x - p.r - gl, gr - (p.x + p.r));
         }
@@ -789,8 +980,9 @@
         o.x += o.vx;
         const d = Math.hypot(p.x - o.x, p.y - o.y);
         if (d < o.r + p.r * 0.72) {
-          if (power > 0) { smash(o, i, o.x, o.y); continue; }
-          return die('danfo');
+          hitHazard(o, i, 'danfo');
+          if (mode !== 'play') return;
+          continue;
         }
         o.minD = Math.min(o.minD, d - o.r - p.r * 0.72);
         if (!o.paid && ((o.dir > 0 && o.x > p.x + o.w) || (o.dir < 0 && o.x < p.x - o.w))) {
@@ -823,8 +1015,9 @@
         const cx = ax + t * abx, cy = ay + t * aby;
         const d = Math.hypot(p.x - cx, p.y - cy);
         if (d < o.r + p.r * 0.68) {
-          if (power > 0) { smash(o, i, o.x, o.y); continue; }
-          return die('skewer');
+          hitHazard(o, i, 'skewer');
+          if (mode !== 'play') return;
+          continue;
         }
         o.minD = Math.min(o.minD, d - o.r - p.r * 0.68);
         if (!o.paid && o.y - o.len * 0.5 > p.y) {
@@ -835,6 +1028,31 @@
         continue;
       }
 
+      if (o.type === 'wormhole') {
+        o.y += speed * o.vy;
+        o.rot += 0.08;
+        const dw = Math.hypot(p.x - o.x, p.y - o.y);
+        if (dw < o.r + p.r * 0.8) {
+          // Warp into Secret Presidential Realm
+          inSecret = true;
+          secretTimer = Math.round(rand(450, 880));
+          secretStepT = 175;
+          secretZoneIdx = Math.floor(Math.random() * SECRET_ZONES.length);
+          prevZone = secretZoneIdx;
+          zoneFade = 0;
+          obstacles = [];
+          invulnTimer = 60;
+          flash = 0.85;
+          burst(p.x, p.y, '#ff4d8d', 28, 6);
+          burst(p.x, p.y, '#6b0f2b', 18, 4);
+          banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
+          tone(320, 'sine', 0.35, 0.09, 540);
+          buzz([20, 30, 40]);
+          return;
+        }
+        if (o.y > H + o.r * 3) obstacles.splice(i, 1);
+        continue;
+      }
       if (o.type === 'bubble') {
         o.x += o.vx;
         o.y += speed * o.vy;
@@ -876,8 +1094,9 @@
 
       const hitR = o.type === 'vortex' ? o.r * 0.55 : o.r * 0.82;
       if (d < hitR + p.r * 0.72) {
-        if (power > 0 && o.type !== 'vortex') { smash(o, i, o.x, o.y); continue; }
-        if (power === 0) return die(o.type);
+        hitHazard(o, i, o.type);
+        if (mode !== 'play') return;
+        continue;
       }
       o.minD = Math.min(o.minD, d - hitR - p.r * 0.72);
       if (!o.paid && o.y - (o.r) > p.y) {
@@ -888,11 +1107,37 @@
     }
   }
 
-  function smash(o, i, x, y) {
-    burst(x, y, '#ff7a1a', 18, 5);
+  function hitHazard(o, i, cause) {
+    if (nitroTimer > 0) {
+      smash(o, i, o.x, o.y, 150, '#00d4ff');
+      return true;
+    }
+    if (power > 0 && o.type !== 'vortex') {
+      smash(o, i, o.x, o.y, 120, '#ff7a1a');
+      return true;
+    }
+    if (invulnTimer > 0) return true;
+    if (shieldHits > 0) {
+      shieldHits--;
+      invulnTimer = 75;
+      shake = reducedMotion ? 0 : 8 * U;
+      flash = 0.55;
+      burst(player.x, player.y, '#2ec4b6', 24, 5.5);
+      floatText(player.x, player.y - 26 * U, 'Shield saved you!', '#9bf6ec');
+      tone(280, 'triangle', 0.22, 0.08, 180);
+      buzz([25, 20, 25]);
+      if (o.type !== 'streak') obstacles.splice(i, 1);
+      return true;
+    }
+    die(cause);
+    return false;
+  }
+
+  function smash(o, i, x, y, pts = 120, col = '#ff7a1a') {
+    burst(x, y, col, 18, 5);
     burst(x, y, '#2a1408', 10, 3);
-    floatText(x, y, '+120', '#ff8a5c');
-    score += 120;
+    floatText(x, y, '+' + pts, col);
+    score += pts;
     tone(200, 'sawtooth', 0.12, 0.06, -100);
     buzz(15);
     shake = Math.max(shake, 5 * U);
@@ -901,26 +1146,29 @@
 
   function updatePickups() {
     const p = player;
-    const magnetR = power > 0 ? 120 * U : 0;
+    const magnetR = magnetTimer > 0 ? Math.max(W, H) : power > 0 ? 120 * U : 0;
     for (let i = pickups.length - 1; i >= 0; i--) {
       const c = pickups[i];
       c.y += speed * 0.95;
       c.ph += 0.07;
       const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
-      if (magnetR && d < magnetR && c.kind !== 'pepper') { c.x += dx * 0.12; c.y += dy * 0.12; }
+      if (magnetR && d < magnetR && (c.kind === 'bite' || c.kind === 'cowrie')) {
+        const pullSp = magnetTimer > 0 ? 0.18 : 0.12;
+        c.x += dx * pullSp; c.y += dy * pullSp;
+      }
       if (d < p.r + 14 * U) {
         if (c.kind === 'bite') {
-          score += 10 * combo;
+          score += 10 * combo * (jollofTimer > 0 ? 2 : 1);
           burst(c.x, c.y, '#ffc23d', 6, 2.5);
           tone(700 + (timeAlive % 5) * 60, 'triangle', 0.06, 0.04);
         } else if (c.kind === 'cowrie') {
           runCowries++; save.cowries++;
-          score += 100;
+          score += 100 * (jollofTimer > 0 ? 2 : 1);
           burst(c.x, c.y, '#fff4e0', 12, 3.5);
           floatText(c.x, c.y - 10, '+1 cowrie', '#fff4e0');
           tone(988, 'sine', 0.08, 0.06); setTimeout(() => tone(1319, 'sine', 0.12, 0.05), 70);
           buzz(12);
-        } else {
+        } else if (c.kind === 'pepper') {
           power = pepperMax();
           burst(c.x, c.y, '#e5383b', 18, 4.5);
           floatText(c.x, c.y - 10, 'Pepper power!', '#ff6b5c');
@@ -928,6 +1176,38 @@
           tone(330, 'square', 0.25, 0.05, 330);
           buzz([10, 40, 10]);
           flash = 0.5;
+        } else if (c.kind === 'emu') {
+          emuTimer = 360;
+          drunkPopup = { text: 'PALM WINE CHILL!', sub: '50% Slow-Mo', life: 1.0 };
+          burst(c.x, c.y, '#fff9eb', 16, 4);
+          tone(260, 'sine', 0.3, 0.07, -60);
+          buzz(15);
+        } else if (c.kind === 'shield') {
+          shieldHits = 1;
+          burst(c.x, c.y, '#2ec4b6', 16, 4);
+          floatText(c.x, c.y - 10, 'Enamel Shield!', '#9bf6ec');
+          tone(580, 'triangle', 0.2, 0.07, 180);
+          buzz(15);
+        } else if (c.kind === 'magnet') {
+          magnetTimer = 480;
+          burst(c.x, c.y, '#ffe599', 16, 4);
+          floatText(c.x, c.y - 10, 'Garri Magnet!', '#ffe599');
+          tone(660, 'sine', 0.22, 0.07, 240);
+          buzz(15);
+        } else if (c.kind === 'jollof') {
+          jollofTimer = 480;
+          comboTimer = Math.max(comboTimer, 200);
+          burst(c.x, c.y, '#ff6a1a', 18, 4.5);
+          floatText(c.x, c.y - 10, 'Party Jollof 2x!', '#ff9f43');
+          tone(520, 'triangle', 0.25, 0.08, 320);
+          buzz([15, 25, 15]);
+        } else if (c.kind === 'nitro') {
+          nitroTimer = 270;
+          burst(c.x, c.y, '#00d4ff', 24, 5.5);
+          floatText(c.x, c.y - 10, 'OKADA NITRO!', '#80f5ff');
+          tone(400, 'sawtooth', 0.3, 0.08, 600);
+          buzz([20, 30, 20]);
+          flash = 0.65;
         }
         pickups.splice(i, 1);
         continue;
@@ -965,22 +1245,30 @@
   function draw() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    // background with cross-fade between zones
-    if (bgCache.length) {
-      if (zoneFade < 1) ctx.drawImage(bgCache[prevZone], 0, 0, W, H);
+    // background with cross-fade between zones (or Secret Presidential Realm)
+    const activeCache = inSecret ? bgSecretCache : bgCache;
+    const activeIdx = inSecret ? secretZoneIdx : zoneIdx;
+    if (activeCache.length) {
+      if (zoneFade < 1 && activeCache[prevZone]) ctx.drawImage(activeCache[prevZone], 0, 0, W, H);
       ctx.globalAlpha = zoneFade;
-      ctx.drawImage(bgCache[zoneIdx], 0, 0, W, H);
+      ctx.drawImage(activeCache[activeIdx], 0, 0, W, H);
       ctx.globalAlpha = 1;
     }
 
     ctx.save();
+    if (emuTimer > 0 && !reducedMotion) {
+      // Subtle tipsy sway when Palm Wine Chill is active
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(Math.sin(timeAlive * 0.05) * 0.025);
+      ctx.translate(-W / 2, -H / 2);
+    }
     if (shake > 0.3 && !reducedMotion) ctx.translate(rand(-shake, shake), rand(-shake, shake));
 
     // Cosmic plantain leaves & Afrofuturist geometric rings
     drawFlora();
 
     // stars
-    const sc = ZONES[zoneIdx].star;
+    const sc = (inSecret ? SECRET_ZONES[secretZoneIdx] : ZONES[zoneIdx]).star;
     for (const s of stars) {
       const a = (0.35 + Math.sin(s.tw) * 0.2) * s.z + 0.15;
       ctx.fillStyle = `rgba(${sc},${a})`;
@@ -1024,13 +1312,41 @@
     ctx.restore();
 
     if (flash > 0 && !reducedMotion) {
-      ctx.fillStyle = power > 0 ? `rgba(229,56,59,${flash * 0.25})` : `rgba(255,220,160,${flash * 0.35})`;
+      ctx.fillStyle = nitroTimer > 0 ? `rgba(0,212,255,${flash * 0.28})`
+        : power > 0 ? `rgba(229,56,59,${flash * 0.25})`
+        : `rgba(255,220,160,${flash * 0.35})`;
       ctx.fillRect(0, 0, W, H);
     }
-    if (power > 0) { // red edge vignette while powered
+    if (drunkPopup) {
+      // Drunk Palm Wine pop-up with wobbly tilt
+      ctx.save();
+      const wobble = reducedMotion ? 0 : Math.sin(timeAlive * 0.14) * 0.14;
+      const sc = 0.9 + Math.sin((1 - drunkPopup.life) * Math.PI) * 0.2;
+      ctx.globalAlpha = Math.min(1, drunkPopup.life * 2.2);
+      ctx.translate(W / 2, H * 0.34);
+      ctx.rotate(wobble);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = 'rgba(18, 10, 5, 0.86)';
+      roundRect(ctx, -138 * U, -36 * U, 276 * U, 72 * U, 18 * U);
+      ctx.fill();
+      ctx.strokeStyle = '#fff9eb';
+      ctx.lineWidth = 2.5 * U;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffc23d';
+      ctx.font = `800 ${Math.round(17 * U)}px Unbounded, system-ui, sans-serif`;
+      ctx.fillText(drunkPopup.text, 0, -4 * U);
+      ctx.fillStyle = '#fff9eb';
+      ctx.font = `700 ${Math.round(12 * U)}px system-ui, sans-serif`;
+      ctx.fillText(drunkPopup.sub, 0, 18 * U);
+      ctx.restore();
+    }
+    if (power > 0 || nitroTimer > 0) { // edge vignette while powered
+      const col = nitroTimer > 0 ? '0,212,255' : '229,56,59';
+      const rem = nitroTimer > 0 ? nitroTimer : power;
       const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-      v.addColorStop(0, 'rgba(229,56,59,0)');
-      v.addColorStop(1, `rgba(229,56,59,${0.22 * Math.min(1, power / 60)})`);
+      v.addColorStop(0, `rgba(${col},0)`);
+      v.addColorStop(1, `rgba(${col},${0.22 * Math.min(1, rem / 60)})`);
       ctx.fillStyle = v;
       ctx.fillRect(0, 0, W, H);
     }
@@ -1215,6 +1531,37 @@
       ctx.fillStyle = '#ffc23d';
       ctx.beginPath(); ctx.arc(0, 0, o.r * 0.28, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+    } else if (o.type === 'wormhole') {
+      // Pink & Burgundy Wormhole
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      const wg = ctx.createRadialGradient(0, 0, o.r * 0.25, 0, 0, o.r * 2.1);
+      wg.addColorStop(0, '#1c030c');
+      wg.addColorStop(0.45, 'rgba(107,15,43,0.9)');
+      wg.addColorStop(0.75, 'rgba(255,77,141,0.55)');
+      wg.addColorStop(1, 'rgba(255,77,141,0)');
+      ctx.fillStyle = wg;
+      ctx.beginPath(); ctx.arc(0, 0, o.r * 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(o.rot);
+      ctx.lineCap = 'round';
+      for (let arm = 0; arm < 4; arm++) {
+        ctx.strokeStyle = arm % 2 ? '#ff4d8d' : '#a81847';
+        ctx.lineWidth = 3.2 * U;
+        ctx.beginPath();
+        for (let t = 0; t < 1; t += 0.06) {
+          const a = arm * (Math.PI / 2) + t * 4.5;
+          const r = o.r * 0.35 + t * o.r * 1.15;
+          const x = Math.cos(a) * r, y = Math.sin(a) * r;
+          t ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#140208';
+      ctx.beginPath(); ctx.arc(0, 0, o.r * 0.42, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ff9ec2';
+      ctx.lineWidth = 2 * U;
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -1267,13 +1614,29 @@
       const t = p.trail[i];
       if (t.life <= 0) continue;
       ctx.globalAlpha = t.life * 0.45;
-      ctx.fillStyle = power > 0 ? '#e5383b' : skin.trail;
+      ctx.fillStyle = nitroTimer > 0 ? '#00d4ff' : power > 0 ? '#e5383b' : skin.trail;
       ctx.beginPath();
       ctx.arc(t.x, t.y, p.r * 0.55 * t.life, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    if (power > 0) {
+    if (shieldHits > 0) {
+      ctx.strokeStyle = 'rgba(46,196,182,0.85)';
+      ctx.fillStyle = 'rgba(46,196,182,0.12)';
+      ctx.lineWidth = 2.5 * U;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (nitroTimer > 0) {
+      const pulse = 1 + Math.sin(timeAlive * 0.45) * 0.1;
+      ctx.strokeStyle = 'rgba(0,212,255,0.92)';
+      ctx.lineWidth = 3.5 * U;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 1.75 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (power > 0) {
       const pulse = 1 + Math.sin(timeAlive * 0.3) * 0.08;
       ctx.strokeStyle = power < 60 && Math.floor(power / 6) % 2 ? 'rgba(229,56,59,0.3)' : 'rgba(229,56,59,0.9)';
       ctx.lineWidth = 3 * U;
@@ -1281,7 +1644,9 @@
       ctx.arc(p.x, p.y, p.r * 1.65 * pulse, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (invulnTimer > 0 && Math.floor(invulnTimer / 4) % 2) ctx.globalAlpha = 0.45;
     blit(sprites['dodo_' + skin.id], p.x, p.y, p.tilt);
+    ctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------------------------------
@@ -1298,11 +1663,20 @@
   function updateHud() {
     if (mode !== 'play' && mode !== 'dying') return;
     setText(elScore, 's', score.toLocaleString());
-    setText(elCombo, 'c', combo > 1 ? `Combo x${combo}` : '');
+    const tags = [];
+    if (combo > 1) tags.push(`Combo x${combo}`);
+    if (jollofTimer > 0) tags.push('2x Jollof');
+    if (shieldHits > 0) tags.push('Shield');
+    if (emuTimer > 0) tags.push('Slow-Mo');
+    if (magnetTimer > 0) tags.push('Magnet');
+    setText(elCombo, 'c', tags.join(' · '));
     setText(elCow, 'w', String(save.cowries));
-    const on = power > 0;
+    const on = power > 0 || nitroTimer > 0;
     if (last.p !== on) { last.p = on; powerBar.classList.toggle('hidden', !on); }
-    if (on) powerFill.style.width = (power / pepperMax() * 100) + '%';
+    if (on) {
+      powerFill.style.background = nitroTimer > 0 ? '#00d4ff' : 'var(--red)';
+      powerFill.style.width = ((nitroTimer > 0 ? nitroTimer / 270 : power / pepperMax()) * 100) + '%';
+    }
   }
 
   // ---------------------------------------------------------------------------
