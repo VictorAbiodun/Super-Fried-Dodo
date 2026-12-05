@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Super Dodo, a plantain space arcade game</title>
+  <meta name="description" content="Super Dodo is a free endless arcade game. Steer a slice of fried plantain through five space zones, dodge burnt meteors and hot-oil streaks, and collect cowries." />
+  <meta name="theme-color" content="#120a05" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Super Dodo" />
+  <meta property="og:title" content="Super Dodo, a plantain space arcade game" />
+  <meta property="og:description" content="Steer fried plantain through space. Free in your browser." />
+  <meta property="og:image" content="/icons/icon-512.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <canvas id="game" aria-label="Super Dodo game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="hud-score" id="score">0</div>
+      <div class="hud-combo" id="combo"></div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-chip"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><span id="cowries">0</span></div>
+      <button class="icon-btn" id="pauseBtn" aria-label="Pause game">
+        <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="powerBar" class="hidden"><div id="powerFill"></div></div>
+  <div id="zoneBanner" aria-live="polite"></div>
+
+  <!-- Title -->
+  <section class="screen" id="titleScreen">
+    <div class="panel">
+      <canvas class="title-art" id="titleArt" width="240" height="240"></canvas>
+      <h1 class="wordmark">Super Dodo</h1>
+      <p class="genre">A plantain space arcade game</p>
+      <p class="lede">Steer a slice of fried plantain through space. Dodge burnt meteors, hot-oil streaks and boiling vortices. Pass close for combo points.</p>
+      <ul class="facts">
+        <li><strong>5</strong> space zones</li>
+        <li><strong>6</strong> plantains to unlock</li>
+        <li>Best <strong id="titleBest">0</strong></li>
+      </ul>
+      <div class="actions">
+        <button class="btn btn-primary" id="startBtn">Start a run</button>
+        <button class="btn btn-secondary" id="kitchenBtn">Open the kitchen</button>
+      </div>
+      <button class="btn-link hidden" id="installBtn">Install the game</button>
+      <p class="hint" id="iosHint" hidden>On iPhone: tap Share, then Add to Home Screen to play fullscreen.</p>
+      <p class="hint controls-hint">Drag anywhere to steer. Keyboard: arrows or WASD.</p>
+    </div>
+  </section>
+
+  <!-- Kitchen -->
+  <section class="screen hidden" id="kitchenScreen">
+    <div class="panel panel-wide">
+      <h2 class="screen-title">The kitchen</h2>
+      <p class="lede">Spend cowries on new plantains. You have <strong class="cowrie-count" id="kitchenCowries">0</strong> cowries.</p>
+      <div class="skin-grid" id="skinGrid"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="kitchenStartBtn">Start a run</button>
+        <button class="btn btn-secondary" id="kitchenBackBtn">Back to title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section class="screen hidden" id="pauseScreen">
+    <div class="panel">
+      <h2 class="screen-title">Paused</h2>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="soundToggle" /> <span>Sound</span></label>
+        <label class="toggle"><input type="checkbox" id="hapticsToggle" /> <span>Vibration</span></label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="resumeBtn">Resume run</button>
+        <button class="btn btn-secondary" id="quitBtn">Quit to title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game over -->
+  <section class="screen hidden" id="overScreen">
+    <div class="panel">
+      <h2 class="screen-title" id="overTitle">Omo, burnt!</h2>
+      <p class="lede" id="overCause">Your plantain hit a burnt meteor.</p>
+      <div class="stats">
+        <div><span>Score</span><strong id="overScore">0</strong></div>
+        <div><span>Best</span><strong id="overBest">0</strong></div>
+        <div><span>Cowries</span><strong id="overCowries">+0</strong></div>
+      </div>
+      <p class="new-best hidden" id="newBest">New best score</p>
+      <div class="actions">
+        <button class="btn btn-primary" id="retryBtn">Start another run</button>
+        <button class="btn btn-secondary" id="overKitchenBtn">Open the kitchen</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="rotateHint" aria-hidden="true">Turn your phone upright to play</div>
+
+  <script src="/game.js"></script>
+</body>
+</html>

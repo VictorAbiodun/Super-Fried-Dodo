@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17100a">
+<title>Plantain Catch! 🍌</title>
+<style>
+:root{--gold:#ffc857;--cream:#fff3d6;--brown:#4a2815}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17100a;color:var(--cream);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{min-height:100dvh;display:flex;align-items:center;justify-content:center}
+#game{position:relative;width:100%;height:100%;max-width:900px;max-height:1000px;overflow:hidden;background:radial-gradient(ellipse at 50% 25%,#52351c 0%,#28190f 48%,#120d09 100%);touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.top{position:absolute;z-index:2;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top)) 18px 12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.brand{font-weight:900;letter-spacing:.06em;font-size:clamp(17px,4vw,23px);color:#ffe3a1;text-shadow:0 2px 10px #000}
+.stats{display:flex;gap:9px}
+.pill{background:#120d09b8;border:1px solid #ffdfa04a;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:800;white-space:nowrap}
+.overlay{position:absolute;z-index:3;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:#09060355}
+.panel{width:min(440px,100%);padding:28px 23px;border-radius:25px;text-align:center;background:linear-gradient(160deg,#4c301cF2,#21150ff5);border:1px solid #ffdc9666;box-shadow:0 18px 70px #0009}
+.emoji{font-size:58px;line-height:1.2;margin-bottom:7px}
+h1{font-size:clamp(30px,8vw,43px);line-height:1.05;margin:5px 0 12px;color:#ffcf68}
+p{color:#f9e9cf;line-height:1.55;margin:0 0 19px;font-size:15px}
+button{border:0;border-radius:999px;background:linear-gradient(180deg,#ffdc82,#f3a92f);color:#3a210c;font-size:16px;font-weight:900;padding:14px 27px;box-shadow:0 5px 0 #a96016;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #a96016}
+.small{font-size:12px;color:#d7bd98;margin-top:15px}
+.hidden{display:none!important}
+#toast{position:absolute;z-index:2;top:19%;left:50%;transform:translateX(-50%);font-weight:900;color:#ffe18c;text-shadow:0 2px 8px #000;font-size:20px;opacity:0;pointer-events:none;white-space:nowrap}
+#toast.show{animation:pop .75s ease}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,12px) scale(.7)}25%{opacity:1;transform:translate(-50%,0) scale(1.1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-15px)}}
+.bottomhint{position:absolute;z-index:2;bottom:calc(13px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:#f4d7aa9c;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="game">
+ <canvas id="canvas"></canvas>
+ <div class="top">
+  <div class="brand">🍌 PLANTAIN CATCH!</div>
+  <div class="stats"><div class="pill">⭐ <span id="score">0</span></div><div class="pill">❤️ <span id="lives">3</span></div></div>
+ </div>
+ <div id="toast"></div>
+ <div class="bottomhint">Move your bowl with your finger · Catch the plantains!</div>
+ <div class="overlay" id="startScreen">
+  <div class="panel">
+   <div class="emoji">🧺🍌</div>
+   <h1>Plantain Catch!</h1>
+   <p>Plantains are falling from the sky! Slide your bowl left and right to catch as many as you can. Don't let them hit the ground.</p>
+   <button id="startBtn">LET'S PLAY</button>
+   <div class="small">Catch 10 plantains and become the Plantain Champion.</div>
+  </div>
+ </div>
+ <div class="overlay hidden" id="endScreen">
+  <div class="panel">
+   <div class="emoji" id="endEmoji">🏆</div>
+   <h1 id="endTitle">Game Over!</h1>
+   <p id="endText">You caught 0 plantains.</p>
+   <button id="againBtn">PLAY AGAIN</button>
+   <div class="small">A champion always gets another round.</div>
+  </div>
+ </div>
+</div>
+<script>
+(()=>{
+const game=document.getElementById('game'),canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives');
+const startScreen=document.getElementById('startScreen'),endScreen=document.getElementById('endScreen');
+let W=0,H=0,dpr=1,score=0,lives=3,items=[],particles=[],running=false,last=0,spawn=0,bowl={x:0,y:0,w:108,h:57,target:0},pointerDown=false,frame=0;
+function resize(){const r=game.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);bowl.y=H-92;bowl.x=Math.max(65,Math.min(W-65,bowl.x||W/2));bowl.target=bowl.x}
+new ResizeObserver(resize).observe(game);resize();
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawPlantain(p){
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+ // curved golden plantain body
+ ctx.shadowColor='#ffbd36';ctx.shadowBlur=12;
+ const g=ctx.createLinearGradient(-p.size*.55,-p.size*.35,p.size*.55,p.size*.35);
+ g.addColorStop(0,'#fff09a');g.addColorStop(.35,'#ffd447');g.addColorStop(.75,'#e99b18');g.addColorStop(1,'#9d5710');
+ ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-p.size*.52,-p.size*.17);ctx.quadraticCurveTo(-p.size*.1,-p.size*.72,p.size*.52,-p.size*.34);ctx.quadraticCurveTo(p.size*.34,p.size*.28,-p.size*.25,p.size*.42);ctx.quadraticCurveTo(-p.size*.65,p.size*.38,-p.size*.52,-p.size*.17);ctx.fill();
+ ctx.shadowBlur=0;ctx.strokeStyle='#8c5014';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-p.size*.51,-p.size*.16);ctx.lineTo(-p.size*.62,-p.size*.22);ctx.moveTo(p.size*.49,-p.size*.34);ctx.lineTo(p.size*.59,-p.size*.42);ctx.stroke();
+ ctx.strokeStyle='#fff2a5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-p.size*.25,-p.size*.2);ctx.quadraticCurveTo(0,-p.size*.48,p.size*.28,-p.size*.35);ctx.stroke();ctx.restore();
+}
+function drawBowl(){
+ const x=bowl.x,y=bowl.y;
+ ctx.save();ctx.translate(x,y);
+ ctx.shadowColor='#000';ctx.shadowBlur=15;ctx.shadowOffsetY=7;
+ const g=ctx.createLinearGradient(0,0,0,55);g.addColorStop(0,'#d99a50');g.addColorStop(.25,'#a75f2d');g.addColorStop(1,'#613216');
+ ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-52,-17);ctx.quadraticCurveTo(-42,43,0,46);ctx.quadraticCurveTo(42,43,52,-17);ctx.quadraticCurveTo(0,0,-52,-17);ctx.fill();
+ ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle='#f2c17c';ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(0,-15,54,13,0,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle='#7b431e';ctx.lineWidth=2;for(let i=-30;i<=30;i+=15){ctx.beginPath();ctx.moveTo(i,-8);ctx.lineTo(i*.65,30);ctx.stroke()}
+ ctx.fillStyle='#ffe0a4';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('CATCH!',0,20);ctx.restore();
+}
+function burst(x,y){for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*3;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color:['#ffd34e','#ff9f43','#fff0b3'][i%3]})}}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.remove('show');void t.offsetWidth;t.classList.add('show')}
+function spawnPlantain(){const size=30+Math.random()*9;items.push({x:24+Math.random()*(W-48),y:-35,size,vy:2.4+Math.random()*1.3+score*.035,rot:(Math.random()-.5)*.8,spin:(Math.random()-.5)*.035})}
+function update(dt){
+ const step=Math.min(dt/16.67,2.2);bowl.x+=(bowl.target-bowl.x)*Math.min(.35,.22*step);
+ spawn+=dt;if(spawn>Math.max(390,920-score*13)){spawn=0;spawnPlantain()}
+ for(let i=items.length-1;i>=0;i--){const p=items[i];p.y+=p.vy*step;p.rot+=p.spin*step;
+  if(p.y+p.size*.3>bowl.y-12&&p.y-p.size*.3<bowl.y+35&&Math.abs(p.x-bowl.x)<58){
+   score++;scoreEl.textContent=score;burst(p.x,p.y);items.splice(i,1);
+   if(score===10)toast('🔥 10 PLANTAINS! KEEP GOING!');
+   else if(score%5===0)toast('🍌 NICE CATCH!');continue;
+  }
+  if(p.y>H+35){items.splice(i,1);lives--;livesEl.textContent=lives;if(lives<=0){finish();return}}
+ }
+ for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*step;p.y+=p.vy*step;p.vy+=.08*step;p.life-=.035*step;if(p.life<=0)particles.splice(i,1)}
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ // subtle warm floating lights
+ for(let i=0;i<18;i++){const x=(i*137+frame*.12)%W,y=(i*89+frame*.04)%(H*.85);ctx.fillStyle='rgba(255,213,139,.10)';ctx.beginPath();ctx.arc(x,y,1.5+(i%3),0,Math.PI*2);ctx.fill()}
+ items.forEach(drawPlantain);drawBowl();
+ particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+}
+function loop(t){if(!running)return;const dt=Math.min(t-last||16,40);last=t;frame++;update(dt);draw();if(running)requestAnimationFrame(loop)}
+function start(){score=0;lives=3;items=[];particles=[];spawn=0;last=0;scoreEl.textContent='0';livesEl.textContent='3';bowl.x=W/2;bowl.target=W/2;startScreen.classList.add('hidden');endScreen.classList.add('hidden');running=true;requestAnimationFrame(loop)}
+function finish(){running=false;document.getElementById('endEmoji').textContent=score>=10?'🏆':'🍌';document.getElementById('endTitle').textContent=score>=10?'Plantain Champion!':'Good Catch!';document.getElementById('endText').textContent=`You caught ${score} plantain${score===1?'':'s'}! ${score>=10?'You reached the 10-plantain goal. Amazing!':'Try again and see if you can catch 10.'}`;endScreen.classList.remove('hidden')}
+function move(e){const r=game.getBoundingClientRect();bowl.target=Math.max(58,Math.min(W-58,e.clientX-r.left))}
+game.addEventListener('pointerdown',e=>{pointerDown=true;move(e);if(e.target===canvas)e.preventDefault()});
+game.addEventListener('pointermove',e=>{if(pointerDown)move(e)});
+addEventListener('pointerup',()=>pointerDown=false);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')bowl.target=Math.max(58,bowl.target-45);if(e.key==='ArrowRight')bowl.target=Math.min(W-58,bowl.target+45)});
+document.getElementById('startBtn').addEventListener('click',start);
+document.getElementById('againBtn').addEventListener('click',start);
+draw();
+})();
+</script>
+</body>
+</html>
