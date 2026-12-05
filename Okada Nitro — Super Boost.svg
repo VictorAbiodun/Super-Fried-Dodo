@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="ok_nitroAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.55" />
+      <stop offset="55%" stop-color="#ffd600" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#00b0ff" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="ok_boltGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#e0ffff" />
+      <stop offset="28%" stop-color="#00e5ff" />
+      <stop offset="65%" stop-color="#ffd600" />
+      <stop offset="100%" stop-color="#ff6d00" />
+    </linearGradient>
+
+    
+    <linearGradient id="ok_innerCore" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#84ffff" />
+      <stop offset="100%" stop-color="#fff59d" />
+    </linearGradient>
+
+    <filter id="ok_electricGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <circle cx="64" cy="64" r="56" fill="url(#ok_nitroAura)" />
+
+  <g filter="url(#ok_electricGlow)">
+    
+    <circle cx="64" cy="64" r="46" fill="none" stroke="#00e5ff" stroke-width="2.5" stroke-dasharray="28 10 8 10" opacity="0.85" />
+    <circle cx="64" cy="64" r="39" fill="none" stroke="#ffd600" stroke-width="1.5" stroke-dasharray="14 14" opacity="0.75" />
+
+    
+    <polygon points="74,14 34,68 62,68 50,114 96,56 66,56" fill="url(#ok_boltGrad)" stroke="#004d66" stroke-width="2.8" stroke-linejoin="round" />
+
+    
+    <polygon points="71,24 44,63 65,63 57,100 86,60 64,60" fill="url(#ok_innerCore)" opacity="0.85" />
+
+    
+    <circle cx="32" cy="44" r="2.5" fill="#00e5ff" />
+    <circle cx="96" cy="84" r="2.8" fill="#ffd600" />
+    <circle cx="88" cy="28" r="2" fill="#84ffff" />
+    <circle cx="38" cy="96" r="2.2" fill="#ffab00" />
+  </g>
+</svg>

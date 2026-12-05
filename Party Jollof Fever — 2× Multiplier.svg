@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="jf_heatGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6d00" stop-opacity="0.55" />
+      <stop offset="70%" stop-color="#dd2c00" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#dd2c00" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="jf_potBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#455a64" />
+      <stop offset="50%" stop-color="#263238" />
+      <stop offset="100%" stop-color="#101619" />
+    </linearGradient>
+
+    <radialGradient id="jf_jollofMound" cx="45%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#ff7043" />
+      <stop offset="50%" stop-color="#e64a19" />
+      <stop offset="90%" stop-color="#bf360c" />
+      <stop offset="100%" stop-color="#7f1d00" />
+    </radialGradient>
+
+    <linearGradient id="jf_chicken" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d87a28" />
+      <stop offset="60%" stop-color="#9c420c" />
+      <stop offset="100%" stop-color="#4e1b02" />
+    </linearGradient>
+
+    <filter id="jf_shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#140400" flood-opacity="0.7" />
+    </filter>
+  </defs>
+
+  <circle cx="64" cy="68" r="56" fill="url(#jf_heatGlow)" />
+
+  <g filter="url(#jf_shadow)">
+    
+    <g fill="none" stroke="#ffe0b2" stroke-width="2.4" stroke-linecap="round" opacity="0.8">
+      <path d="M 44 42 Q 38 30, 46 20" />
+      <path d="M 64 36 Q 70 24, 62 14" />
+      <path d="M 84 42 Q 90 30, 82 20" />
+    </g>
+
+    
+    <path d="M 24 68 C 14 68, 14 82, 26 82" fill="none" stroke="#263238" stroke-width="4.5" stroke-linecap="round" />
+    <path d="M 104 68 C 114 68, 114 82, 102 82" fill="none" stroke="#263238" stroke-width="4.5" stroke-linecap="round" />
+
+    
+    <path d="M 26 64
+             C 28 42, 46 36, 64 36
+             C 82 36, 100 42, 102 64 Z" fill="url(#jf_jollofMound)" stroke="#7f1d00" stroke-width="2" />
+
+    
+    <g fill="#ffab91" opacity="0.85">
+      <ellipse cx="46" cy="52" rx="3" ry="1.5" transform="rotate(20 46 52)" />
+      <ellipse cx="62" cy="46" rx="3" ry="1.5" transform="rotate(-15 62 46)" />
+      <ellipse cx="76" cy="50" rx="3" ry="1.5" transform="rotate(30 76 50)" />
+      <ellipse cx="54" cy="58" rx="3" ry="1.5" transform="rotate(-25 54 58)" />
+      <ellipse cx="70" cy="59" rx="3" ry="1.5" transform="rotate(10 70 59)" />
+    </g>
+    
+    <circle cx="52" cy="48" r="2.2" fill="#7cb342" />
+    <circle cx="68" cy="53" r="2.2" fill="#7cb342" />
+    <circle cx="82" cy="57" r="2" fill="#d50000" />
+
+    
+    <g transform="translate(76, 44) rotate(-28)">
+      
+      <rect x="8" y="-3" width="16" height="6" rx="2" fill="#fff8e1" stroke="#bcaaa4" stroke-width="1.2" />
+      <circle cx="24" cy="-3" r="3" fill="#fff8e1" />
+      <circle cx="24" cy="3" r="3" fill="#fff8e1" />
+      
+      <ellipse cx="0" cy="0" rx="13" ry="8.5" fill="url(#jf_chicken)" stroke="#3e1200" stroke-width="1.8" />
+    </g>
+
+    
+    <path d="M 22 64
+             L 106 64
+             L 100 98
+             C 98 106, 90 110, 64 110
+             C 38 110, 30 106, 28 98 Z" fill="url(#jf_potBody)" stroke="#0a0e10" stroke-width="2.5" stroke-linejoin="round" />
+    
+    <rect x="20" y="61" width="88" height="6" rx="3" fill="#546e7a" stroke="#101619" stroke-width="1.8" />
+
+    
+    <g transform="translate(64, 88)">
+      <rect x="-24" y="-13" width="48" height="26" rx="13" fill="#ffd600" stroke="#bf360c" stroke-width="2.2" />
+      <text x="0" y="6" text-anchor="middle" fill="#b71c1c" font-family="&#39;Segoe UI&#39;, Arial, sans-serif" font-size="18" font-weight="900">2×</text>
+    </g>
+  </g>
+</svg>

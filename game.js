@@ -7,7 +7,6 @@
   // Save data
   // ---------------------------------------------------------------------------
   const SAVE_KEY = 'super_dodo_v2';
-  const BOARD_CACHE_KEY = 'super_dodo_board_v1';
   const old = JSON.parse(localStorage.getItem('super_dodo_save') || 'null');
   const save = Object.assign(
     { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pepperLvl: 0 },
@@ -321,128 +320,6 @@
     g.restore();
   }
 
-  function drawCalabash(g, cx, cy, s) { // Palm Wine (Emu) gourd
-    g.save();
-    g.translate(cx, cy);
-    g.shadowColor = 'rgba(255,244,210,0.85)';
-    g.shadowBlur = s * 0.55;
-    // wooden gourd bowl
-    const bowl = g.createRadialGradient(-s * 0.2, s * 0.1, s * 0.05, 0, s * 0.15, s);
-    bowl.addColorStop(0, '#d99a4e');
-    bowl.addColorStop(0.7, '#9c5b1e');
-    bowl.addColorStop(1, '#592e08');
-    g.fillStyle = bowl;
-    g.beginPath();
-    g.ellipse(0, s * 0.16, s * 0.86, s * 0.68, 0, 0, Math.PI * 2);
-    g.fill();
-    g.shadowBlur = 0;
-    // frothy white palm wine rim
-    g.fillStyle = '#fff9eb';
-    g.beginPath();
-    g.ellipse(0, -s * 0.22, s * 0.72, s * 0.28, 0, 0, Math.PI * 2);
-    g.fill();
-    // foam bubbles
-    g.fillStyle = '#f2e2be';
-    for (const [bx, by, br] of [[-0.25, -0.25, 0.1], [0.22, -0.2, 0.08], [0, -0.32, 0.07]]) {
-      g.beginPath(); g.arc(bx * s, by * s, br * s, 0, Math.PI * 2); g.fill();
-    }
-    g.restore();
-  }
-
-  function drawShieldItem(g, cx, cy, s) { // Banana-leaf / Enamel shield
-    g.save();
-    g.translate(cx, cy);
-    g.shadowColor = 'rgba(46,196,182,0.9)';
-    g.shadowBlur = s * 0.6;
-    const sh = g.createRadialGradient(-s * 0.2, -s * 0.2, s * 0.1, 0, 0, s);
-    sh.addColorStop(0, '#9bf6ec');
-    sh.addColorStop(0.65, '#2ec4b6');
-    sh.addColorStop(1, '#0b6b63');
-    g.fillStyle = sh;
-    g.beginPath();
-    g.moveTo(0, -s * 0.9);
-    g.bezierCurveTo(s * 0.8, -s * 0.75, s * 0.85, s * 0.1, 0, s * 0.92);
-    g.bezierCurveTo(-s * 0.85, s * 0.1, -s * 0.8, -s * 0.75, 0, -s * 0.9);
-    g.closePath();
-    g.fill();
-    g.shadowBlur = 0;
-    g.strokeStyle = '#e0fffb';
-    g.lineWidth = s * 0.1;
-    g.stroke();
-    g.restore();
-  }
-
-  function drawGarri(g, cx, cy, s) { // Ijebu Garri magnet bowl
-    g.save();
-    g.translate(cx, cy);
-    g.shadowColor = 'rgba(255,215,100,0.85)';
-    g.shadowBlur = s * 0.55;
-    g.fillStyle = '#2ec4b6';
-    g.beginPath();
-    g.arc(0, s * 0.05, s * 0.82, 0, Math.PI);
-    g.closePath();
-    g.fill();
-    g.shadowBlur = 0;
-    // garri granules mound
-    g.fillStyle = '#ffe599';
-    g.beginPath();
-    g.ellipse(0, s * 0.05, s * 0.78, s * 0.34, 0, Math.PI, 0);
-    g.fill();
-    // groundnut specks
-    g.fillStyle = '#9c5b1e';
-    for (const [gx, gy] of [[-0.25, -0.05], [0.2, -0.1], [0, -0.18], [0.35, 0]]) {
-      g.beginPath(); g.arc(gx * s, gy * s, s * 0.08, 0, Math.PI * 2); g.fill();
-    }
-    g.restore();
-  }
-
-  function drawJollof(g, cx, cy, s) { // Party Jollof pot
-    g.save();
-    g.translate(cx, cy);
-    g.shadowColor = 'rgba(255,106,26,0.9)';
-    g.shadowBlur = s * 0.6;
-    g.fillStyle = '#3b424c';
-    g.beginPath();
-    g.roundRect ? g.roundRect(-s * 0.76, -s * 0.25, s * 1.52, s * 0.95, s * 0.28) : roundRect(g, -s * 0.76, -s * 0.25, s * 1.52, s * 0.95, s * 0.28);
-    g.fill();
-    g.shadowBlur = 0;
-    // jollof rice mound
-    const r = g.createRadialGradient(0, -s * 0.3, s * 0.05, 0, -s * 0.25, s * 0.75);
-    r.addColorStop(0, '#ff8a3d');
-    r.addColorStop(1, '#c92a1d');
-    g.fillStyle = r;
-    g.beginPath();
-    g.ellipse(0, -s * 0.24, s * 0.7, s * 0.3, 0, Math.PI, 0);
-    g.fill();
-    g.restore();
-  }
-
-  function drawNitro(g, cx, cy, s) { // Okada Nitro super boost (lightning bolt)
-    g.save();
-    g.translate(cx, cy);
-    g.shadowColor = 'rgba(0,229,255,0.95)';
-    g.shadowBlur = s * 0.7;
-    const lg = g.createLinearGradient(-s, -s, s, s);
-    lg.addColorStop(0, '#80f5ff');
-    lg.addColorStop(0.55, '#00d4ff');
-    lg.addColorStop(1, '#ffc23d');
-    g.fillStyle = lg;
-    g.beginPath();
-    g.moveTo(s * 0.15, -s * 0.95);
-    g.lineTo(-s * 0.52, s * 0.05);
-    g.lineTo(0, s * 0.05);
-    g.lineTo(-s * 0.2, s * 0.95);
-    g.lineTo(s * 0.56, -s * 0.08);
-    g.lineTo(s * 0.04, -s * 0.08);
-    g.closePath();
-    g.fill();
-    g.shadowBlur = 0;
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = s * 0.07;
-    g.stroke();
-    g.restore();
-  }
-
   function roundRect(g, x, y, w, h, r) {
     g.beginPath();
     g.moveTo(x + r, y);
@@ -464,17 +341,36 @@
     return c;
   }
 
+  const SVG_FILES = {
+    dodo: 'Plaintain.svg',
+    shielded: 'Shielded Plantain Character.svg',
+    shield: 'Enamel  Banana-Leaf Shield.svg',
+    magnet: 'Ijebu Garri Magnet.svg',
+    danfo: 'Lagos Danfo Bus Obstacle.svg',
+    nitro: 'Okada Nitro — Super Boost.svg',
+    emu: 'Palm Wine Chill — Emu Calabash.svg',
+    jollof: 'Party Jollof Fever — 2× Multiplier.svg',
+    wormhole: 'Pink & Burgundy Wormhole — Secret Presidential Realm.svg',
+    suya1: 'Suya 1.svg',
+    suya2: 'Suya 2.svg'
+  };
+  const svgImgs = {};
+  for (const [key, file] of Object.entries(SVG_FILES)) {
+    const img = new Image();
+    img.src = '/' + encodeURIComponent(file);
+    img.onload = () => {
+      if (key === 'dodo' && mode === 'title') paintPreview(document.getElementById('titleArt'), 'dodo', currentSkin());
+    };
+    svgImgs[key] = img;
+  }
+  const svgReady = (key) => svgImgs[key] && svgImgs[key].complete && svgImgs[key].naturalWidth > 0;
+
   function buildSprites() {
     const P = 22 * U;
     for (const s of SKINS) sprites['dodo_' + s.id] = spriteFrom(drawDodo, P, s);
     sprites.cowrie = spriteFrom(drawCowrie, 13 * U);
     sprites.pepper = spriteFrom(drawPepper, 15 * U);
     sprites.bite = spriteFrom(drawBite, 10 * U);
-    sprites.emu = spriteFrom(drawCalabash, 15 * U);
-    sprites.shield = spriteFrom(drawShieldItem, 14 * U);
-    sprites.magnet = spriteFrom(drawGarri, 14 * U);
-    sprites.jollof = spriteFrom(drawJollof, 14 * U);
-    sprites.nitro = spriteFrom(drawNitro, 15 * U);
   }
 
   function blit(sprite, x, y, rot = 0, scale = 1, alpha = 1) {
@@ -494,6 +390,7 @@
     const size = cnv.width;
     g.clearRect(0, 0, size, size);
     if (kind === 'cowrie') drawCowrie(g, size / 2, size / 2, size * 0.34);
+    else if (skin && skin.id === 'dodo' && svgReady('dodo')) g.drawImage(svgImgs.dodo, size * 0.08, size * 0.08, size * 0.84, size * 0.84);
     else drawDodo(g, size / 2, size / 2, size * 0.3, skin);
   }
 
@@ -710,6 +607,7 @@
         type: 'skewer', x: rand(len * 0.6, W - len * 0.6), y: -len,
         len, r: 10 * U, vy: 0.9, rot: rand(0, 6.28),
         vrot: (Math.random() < 0.5 ? 1 : -1) * rand(0.025, 0.042),
+        variant: Math.random() < 0.5 ? 'suya1' : 'suya2',
         minD: Infinity, paid: false
       });
     } else if (z === 3) {
@@ -1284,7 +1182,17 @@
     if (inRun) {
       for (const c of pickups) {
         const bob = Math.sin(c.ph) * 3 * U;
-        blit(sprites[c.kind], c.x, c.y + bob, c.kind === 'bite' ? c.ph * 0.5 : Math.sin(c.ph) * 0.2);
+        const rot = c.kind === 'bite' ? c.ph * 0.5 : Math.sin(c.ph) * 0.2;
+        if (svgReady(c.kind)) {
+          const sz = 36 * U;
+          ctx.save();
+          ctx.translate(c.x, c.y + bob);
+          ctx.rotate(rot);
+          ctx.drawImage(svgImgs[c.kind], -sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
+        } else if (sprites[c.kind]) {
+          blit(sprites[c.kind], c.x, c.y + bob, rot);
+        }
       }
       for (const o of obstacles) drawObstacle(o);
       if (mode !== 'dying' && mode !== 'over') drawPlayer();
@@ -1481,28 +1389,29 @@
       }
       ctx.save();
       ctx.translate(o.x, o.y);
-      // Yellow Danfo body + black stripe + twin headlights
-      ctx.fillStyle = '#ffc23d';
-      roundRect(ctx, -o.w / 2, -o.h / 2, o.w, o.h, 6 * U);
-      ctx.fill();
-      ctx.fillStyle = '#1a1108';
-      ctx.fillRect(-o.w / 2, -3 * U, o.w, 6 * U);
-      ctx.fillStyle = '#fff9d6';
-      const hx = o.dir > 0 ? o.w / 2 : -o.w / 2;
-      ctx.beginPath(); ctx.arc(hx, -6 * U, 3.5 * U, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(hx, 6 * U, 3.5 * U, 0, Math.PI * 2); ctx.fill();
+      if (svgReady('danfo')) {
+        if (o.dir < 0) ctx.scale(-1, 1);
+        const bw = o.w * 1.45, bh = bw * (150 / 320);
+        ctx.drawImage(svgImgs.danfo, -bw / 2, -bh / 2, bw, bh);
+      } else {
+        ctx.fillStyle = '#ffc23d';
+        roundRect(ctx, -o.w / 2, -o.h / 2, o.w, o.h, 6 * U);
+        ctx.fill();
+      }
       ctx.restore();
     } else if (o.type === 'skewer') {
       ctx.save();
       ctx.translate(o.x, o.y);
       ctx.rotate(o.rot);
-      ctx.strokeStyle = '#d9e2ec';
-      ctx.lineWidth = 3 * U;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-o.len * 0.55, 0); ctx.lineTo(o.len * 0.55, 0); ctx.stroke();
-      for (let k = -2; k <= 2; k++) {
-        ctx.fillStyle = k % 2 === 0 ? '#7a2510' : '#e5383b';
-        ctx.beginPath(); ctx.arc(k * o.len * 0.18, 0, 7.5 * U, 0, Math.PI * 2); ctx.fill();
+      const skKey = o.variant || 'suya1';
+      if (svgReady(skKey)) {
+        const sw = o.len * 1.15, sh = sw * (120 / 820);
+        ctx.drawImage(svgImgs[skKey], -sw / 2, -sh / 2, sw, sh);
+      } else {
+        ctx.strokeStyle = '#d9e2ec';
+        ctx.lineWidth = 3 * U;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-o.len * 0.55, 0); ctx.lineTo(o.len * 0.55, 0); ctx.stroke();
       }
       ctx.restore();
     } else if (o.type === 'wind') {
@@ -1532,35 +1441,16 @@
       ctx.beginPath(); ctx.arc(0, 0, o.r * 0.28, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     } else if (o.type === 'wormhole') {
-      // Pink & Burgundy Wormhole
       ctx.save();
       ctx.translate(o.x, o.y);
-      const wg = ctx.createRadialGradient(0, 0, o.r * 0.25, 0, 0, o.r * 2.1);
-      wg.addColorStop(0, '#1c030c');
-      wg.addColorStop(0.45, 'rgba(107,15,43,0.9)');
-      wg.addColorStop(0.75, 'rgba(255,77,141,0.55)');
-      wg.addColorStop(1, 'rgba(255,77,141,0)');
-      ctx.fillStyle = wg;
-      ctx.beginPath(); ctx.arc(0, 0, o.r * 2.1, 0, Math.PI * 2); ctx.fill();
       ctx.rotate(o.rot);
-      ctx.lineCap = 'round';
-      for (let arm = 0; arm < 4; arm++) {
-        ctx.strokeStyle = arm % 2 ? '#ff4d8d' : '#a81847';
-        ctx.lineWidth = 3.2 * U;
-        ctx.beginPath();
-        for (let t = 0; t < 1; t += 0.06) {
-          const a = arm * (Math.PI / 2) + t * 4.5;
-          const r = o.r * 0.35 + t * o.r * 1.15;
-          const x = Math.cos(a) * r, y = Math.sin(a) * r;
-          t ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-        }
-        ctx.stroke();
+      if (svgReady('wormhole')) {
+        const ws = o.r * 2.8;
+        ctx.drawImage(svgImgs.wormhole, -ws / 2, -ws / 2, ws, ws);
+      } else {
+        ctx.fillStyle = '#6b0f2b';
+        ctx.beginPath(); ctx.arc(0, 0, o.r, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = '#140208';
-      ctx.beginPath(); ctx.arc(0, 0, o.r * 0.42, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ff9ec2';
-      ctx.lineWidth = 2 * U;
-      ctx.stroke();
       ctx.restore();
     }
   }
@@ -1645,7 +1535,23 @@
       ctx.stroke();
     }
     if (invulnTimer > 0 && Math.floor(invulnTimer / 4) % 2) ctx.globalAlpha = 0.45;
-    blit(sprites['dodo_' + skin.id], p.x, p.y, p.tilt);
+    if (shieldHits > 0 && svgReady('shielded')) {
+      const sz = 78 * U;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.tilt);
+      ctx.drawImage(svgImgs.shielded, -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    } else if (skin.id === 'dodo' && svgReady('dodo')) {
+      const sz = 68 * U;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.tilt);
+      ctx.drawImage(svgImgs.dodo, -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    } else {
+      blit(sprites['dodo_' + skin.id], p.x, p.y, p.tilt);
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -1767,34 +1673,15 @@
     persist();
   });
 
-  function mergeLocalScore(entries) {
-    if (!save.username || save.best <= 0) return entries;
-    const list = entries.slice();
-    const idx = list.findIndex((e) => e.username.toLowerCase() === save.username.toLowerCase());
-    if (idx >= 0) {
-      if (save.best > list[idx].score) list[idx] = { username: save.username, score: save.best, skin: save.skin };
-    } else {
-      list.push({ username: save.username, score: save.best, skin: save.skin });
-    }
-    list.sort((a, b) => b.score - a.score);
-    return list.slice(0, 25);
-  }
-
   async function submitScore(runScore) {
     const name = (save.username || '').trim();
     if (!name || runScore <= 0) return;
     try {
-      const res = await fetch('/api/leaderboard', {
+      await fetch('/api/leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: name, score: runScore, skin: save.skin })
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.entries)) {
-          localStorage.setItem(BOARD_CACHE_KEY, JSON.stringify(data.entries));
-        }
-      }
     } catch {}
   }
 
@@ -1831,22 +1718,17 @@
   async function openBoard() {
     mode = 'title';
     hud.classList.add('hidden');
-    const cached = JSON.parse(localStorage.getItem(BOARD_CACHE_KEY) || '[]');
-    renderBoard(mergeLocalScore(cached), 'Loading leaderboard...');
+    renderBoard([], 'Loading leaderboard from Vercel...');
     show('board');
     try {
       const res = await fetch('/api/leaderboard');
       if (res.ok) {
         const data = await res.json();
-        const merged = mergeLocalScore(data.entries || []);
-        localStorage.setItem(BOARD_CACHE_KEY, JSON.stringify(merged));
-        renderBoard(merged, data.shared
-          ? 'Global leaderboard — top fried plantain flyers.'
-          : 'Live demo leaderboard (cached locally on this device).');
+        renderBoard(data.entries || [], 'Global leaderboard — hosted on Vercel.');
         return;
       }
     } catch {}
-    renderBoard(mergeLocalScore(cached), 'Offline — showing cached leaderboard.');
+    renderBoard([], 'Could not reach the Vercel leaderboard right now.');
   }
 
   // Kitchen

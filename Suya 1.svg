@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 120" width="820" height="120">
+  <defs>
+    <linearGradient id="s2_bambooStick" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f7dfb4" />
+      <stop offset="45%" stop-color="#d4aa6a" />
+      <stop offset="85%" stop-color="#9e7438" />
+      <stop offset="100%" stop-color="#6b4b1e" />
+    </linearGradient>
+
+    <linearGradient id="s2_charredTip" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#120c08" />
+      <stop offset="65%" stop-color="#3d2716" />
+      <stop offset="100%" stop-color="#c99e5d" />
+    </linearGradient>
+
+    <linearGradient id="s2_meat" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b83214" />
+      <stop offset="45%" stop-color="#851b07" />
+      <stop offset="85%" stop-color="#470b02" />
+      <stop offset="100%" stop-color="#240400" />
+    </linearGradient>
+
+    <linearGradient id="s2_glaze" x1="0%" y1="0%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#ff5926" />
+      <stop offset="50%" stop-color="#cc290c" />
+      <stop offset="100%" stop-color="#6e0e02" />
+    </linearGradient>
+
+    <linearGradient id="s2_onionOuter" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5c1033" />
+      <stop offset="50%" stop-color="#9c275d" />
+      <stop offset="100%" stop-color="#420822" />
+    </linearGradient>
+
+    <linearGradient id="s2_onionInner" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d98fb2" />
+      <stop offset="45%" stop-color="#f7e6ee" />
+      <stop offset="80%" stop-color="#c96b97" />
+      <stop offset="100%" stop-color="#731842" />
+    </linearGradient>
+
+    <radialGradient id="s2_tomatoSkin" cx="35%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#ff6b4a" />
+      <stop offset="55%" stop-color="#d62814" />
+      <stop offset="90%" stop-color="#8c1106" />
+      <stop offset="100%" stop-color="#4a0601" />
+    </radialGradient>
+
+    <linearGradient id="s2_tomatoFlesh" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff8566" />
+      <stop offset="60%" stop-color="#e0361f" />
+      <stop offset="100%" stop-color="#991608" />
+    </linearGradient>
+
+    <filter id="s2_pieceShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="1" dy="3" stdDeviation="2.5" flood-color="#0a0301" flood-opacity="0.55" />
+    </filter>
+  </defs>
+
+  <g transform="translate(-44, -310)">
+    
+    <rect x="85" y="366" width="765" height="8" rx="3" fill="url(#s2_bambooStick)" />
+    <polygon points="85,366 54,370 85,374" fill="url(#s2_charredTip)" />
+    <line x1="755" y1="368" x2="842" y2="368" stroke="#9e7438" stroke-width="1" opacity="0.6" />
+    <line x1="765" y1="372" x2="835" y2="372" stroke="#6b4b1e" stroke-width="1" opacity="0.5" />
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 142 334 C 160 324, 218 326, 234 338 C 246 348, 246 394, 232 406 C 214 416, 156 414, 142 402 C 132 390, 132 346, 142 334 Z" fill="url(#s2_meat)" />
+      <path d="M 150 340 C 170 332, 214 334, 226 346 C 234 358, 232 386, 220 396 C 200 404, 160 402, 150 388 Z" fill="url(#s2_glaze)" opacity="0.88" />
+      <path d="M 164 345 Q 186 340, 206 348" fill="none" stroke="#ffaa80" stroke-width="2.2" stroke-linecap="round" opacity="0.75" />
+      <path d="M 172 378 Q 194 384, 214 374" fill="none" stroke="#ff9466" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+      <g fill="#ffbe73">
+        <circle cx="168" cy="356" r="2.3" /><circle cx="192" cy="352" r="2.5" /><circle cx="212" cy="364" r="2.2" />
+        <circle cx="178" cy="382" r="2.4" /><circle cx="202" cy="386" r="2" />
+      </g>
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 262 328 C 234 338, 232 402, 262 412 C 276 416, 286 406, 284 390 C 280 374, 280 364, 284 348 C 286 334, 276 324, 262 328 Z" fill="url(#s2_tomatoSkin)" />
+      <path d="M 268 332 C 252 348, 252 390, 268 406 C 278 408, 282 398, 280 384 C 277 372, 277 364, 280 350 C 282 338, 276 329, 268 332 Z" fill="url(#s2_tomatoFlesh)" />
+      <ellipse cx="264" cy="370" rx="4" ry="11" fill="#1c0401" opacity="0.85" />
+      <path d="M 252 346 Q 246 368, 252 390" fill="none" stroke="#ffc2b3" stroke-width="2.2" stroke-linecap="round" opacity="0.75" />
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 284 332 C 304 322, 354 324, 368 338 C 378 350, 376 396, 362 408 C 344 418, 298 415, 284 402 C 274 388, 274 346, 284 332 Z" fill="url(#s2_meat)" />
+      <path d="M 294 338 C 314 330, 348 332, 358 346 C 364 360, 360 388, 348 398 C 328 404, 298 400, 292 384 Z" fill="url(#s2_glaze)" opacity="0.85" />
+      <path d="M 338 334 Q 352 368, 338 404" fill="none" stroke="#140301" stroke-width="6" stroke-linecap="round" />
+      <path d="M 306 344 Q 324 338, 340 346" fill="none" stroke="#ffb38a" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+      <path d="M 312 376 Q 328 382, 344 372" fill="none" stroke="#ff9c6e" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+      <g fill="#ffbe73">
+        <circle cx="310" cy="358" r="2.2" /><circle cx="328" cy="352" r="2.4" /><circle cx="318" cy="384" r="2.1" />
+      </g>
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 384 328 C 366 348, 366 394, 386 412 C 396 418, 408 414, 410 404 C 396 384, 396 354, 410 334 C 406 324, 394 322, 384 328 Z" fill="url(#s2_onionOuter)" />
+      <path d="M 390 330 C 374 350, 374 392, 392 408 C 399 412, 405 408, 407 402 C 394 384, 394 356, 407 336 C 403 329, 396 327, 390 330 Z" fill="url(#s2_onionInner)" />
+      <path d="M 396 333 C 383 352, 383 390, 398 405" fill="none" stroke="#851c4c" stroke-width="1.6" />
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 408 332 C 426 322, 470 324, 484 338 C 494 350, 492 396, 478 408 C 460 418, 422 415, 408 402 C 398 388, 398 346, 408 332 Z" fill="url(#s2_meat)" />
+      <path d="M 416 338 C 434 330, 466 332, 474 346 C 480 360, 476 388, 464 398 C 446 404, 420 400, 414 384 Z" fill="url(#s2_glaze)" opacity="0.9" />
+      <path d="M 466 334 Q 480 368, 466 404" fill="none" stroke="#140301" stroke-width="5.5" stroke-linecap="round" />
+      <path d="M 426 346 Q 444 340, 460 348" fill="none" stroke="#ffb894" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+      <path d="M 432 378 Q 448 384, 462 374" fill="none" stroke="#ff9c6e" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+      <g fill="#ffbe73">
+        <circle cx="434" cy="358" r="2.4" /><circle cx="452" cy="354" r="2.2" /><circle cx="442" cy="385" r="2.3" />
+      </g>
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 506 328 C 478 338, 476 402, 506 412 C 520 416, 530 406, 528 390 C 524 374, 524 364, 528 348 C 530 334, 520 324, 506 328 Z" fill="url(#s2_tomatoSkin)" />
+      <path d="M 512 332 C 496 348, 496 390, 512 406 C 522 408, 526 398, 524 384 C 521 372, 521 364, 524 350 C 526 338, 520 329, 512 332 Z" fill="url(#s2_tomatoFlesh)" />
+      <ellipse cx="508" cy="370" rx="4.5" ry="12" fill="#170301" opacity="0.88" />
+      <path d="M 496 346 Q 490 368, 496 390" fill="none" stroke="#ffc2b3" stroke-width="2.2" stroke-linecap="round" opacity="0.75" />
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 528 332 C 548 322, 602 324, 616 338 C 626 350, 624 396, 610 408 C 592 418, 542 415, 528 402 C 518 388, 518 346, 528 332 Z" fill="url(#s2_meat)" />
+      <path d="M 538 338 C 558 330, 596 332, 606 346 C 612 360, 608 388, 596 398 C 576 404, 542 400, 536 384 Z" fill="url(#s2_glaze)" opacity="0.88" />
+      <path d="M 564 334 Q 574 368, 562 404" fill="none" stroke="#140301" stroke-width="5" stroke-linecap="round" />
+      <path d="M 546 346 Q 564 340, 588 348" fill="none" stroke="#ffb894" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+      <path d="M 552 378 Q 574 384, 594 374" fill="none" stroke="#ff9c6e" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+      <g fill="#ffbe73">
+        <circle cx="552" cy="358" r="2.3" /><circle cx="584" cy="354" r="2.5" /><circle cx="592" cy="382" r="2.2" />
+      </g>
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 642 326 C 624 346, 624 394, 644 414 C 654 420, 666 416, 668 406 C 654 384, 654 354, 668 334 C 664 324, 652 320, 642 326 Z" fill="url(#s2_onionOuter)" />
+      <path d="M 648 328 C 632 348, 632 392, 650 410 C 657 414, 663 410, 665 404 C 652 384, 652 356, 665 336 C 661 329, 654 325, 648 328 Z" fill="url(#s2_onionInner)" />
+      <path d="M 654 331 C 641 350, 641 390, 656 407" fill="none" stroke="#851c4c" stroke-width="1.6" />
+    </g>
+
+    
+    <g filter="url(#s2_pieceShadow)">
+      <path d="M 666 334 C 684 324, 738 326, 752 338 C 762 348, 760 394, 746 406 C 728 416, 680 414, 666 402 C 656 390, 656 346, 666 334 Z" fill="url(#s2_meat)" />
+      <path d="M 676 340 C 694 332, 734 334, 744 346 C 750 358, 748 386, 736 396 C 716 404, 682 402, 674 388 Z" fill="url(#s2_glaze)" opacity="0.9" />
+      <path d="M 692 346 Q 714 340, 734 348" fill="none" stroke="#ffb894" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+      <path d="M 698 378 Q 718 384, 736 374" fill="none" stroke="#ff9c6e" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+      <g fill="#ffbe73">
+        <circle cx="694" cy="358" r="2.4" /><circle cx="718" cy="354" r="2.3" /><circle cx="708" cy="385" r="2.5" />
+        <circle cx="728" cy="382" r="2.1" />
+      </g>
+    </g>
+  </g>
+</svg>
