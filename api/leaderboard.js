@@ -3,7 +3,7 @@
 import { put, list } from '@vercel/blob';
 
 const BLOB_PATH = 'leaderboard.json';
-const MAX_ENTRIES = 25;
+const MAX_ENTRIES = 20;
 
 async function readBoard() {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const { entries, shared } = await readBoard();
-      return res.status(200).json({ entries, shared });
+      return res.status(200).json({ entries: entries.slice(0, MAX_ENTRIES), shared });
     }
 
     if (req.method === 'POST') {

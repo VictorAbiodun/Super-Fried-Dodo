@@ -1907,7 +1907,7 @@
       list.innerHTML = '<div class="board-empty">No scores yet. Set your name and start a run!</div>';
       return;
     }
-    entries.forEach((entry, i) => {
+    entries.slice(0, 20).forEach((entry, i) => {
       const row = document.createElement('div');
       const isMe = save.username && entry.username.toLowerCase() === save.username.toLowerCase();
       row.className = 'board-row' + (isMe ? ' me' : '');
@@ -1938,7 +1938,7 @@
       const res = await fetch('/api/leaderboard');
       if (res.ok) {
         const data = await res.json();
-        renderBoard(data.entries || [], 'Global leaderboard — hosted on Vercel.');
+        renderBoard(data.entries || [], 'Top 20 global flyers — hosted on Vercel.');
         return;
       }
     } catch {}
