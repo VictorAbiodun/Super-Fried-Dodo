@@ -102,9 +102,10 @@
   }
 
   // Fried plantain slice: real diagonal slant-cut (or curved roasted Boli crescent)
+  // Plantain sprites matching Plaintain.svg: dark outline, multi-stop glossy gradient, specular arc & sparkles
   function drawDodo(g, cx, cy, s, skin) {
-    const rx = s * (skin.thin ? 0.82 : 0.64);
-    const ry = s * (skin.thin ? 0.82 : 1.04);
+    const rx = s * (skin.thin ? 0.84 : 0.66);
+    const ry = s * (skin.thin ? 0.84 : 1.04);
     const traceSlice = (scale) => {
       g.beginPath();
       if (skin.grill) {
@@ -113,6 +114,15 @@
         g.moveTo(-w * 0.25, -h);
         g.bezierCurveTo(w * 1.15, -h * 0.55, w * 1.15, h * 0.55, -w * 0.25, h);
         g.bezierCurveTo(-w * 0.75, h * 0.5, -w * 0.75, -h * 0.5, -w * 0.25, -h);
+      } else if (skin.thin) {
+        // Kpekere Chip: wavy-edged crisp round chip
+        const r = rx * scale;
+        for (let i = 0; i <= 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          const wr = r * (1 + Math.sin(a * 7) * 0.055);
+          const x = Math.cos(a) * wr, y = Math.sin(a) * wr;
+          i ? g.lineTo(x, y) : g.moveTo(x, y);
+        }
       } else {
         // Real slant-cut dodo: asymmetric elongated diagonal slice
         const w = rx * scale, h = ry * scale;
@@ -127,89 +137,104 @@
     g.translate(cx, cy);
     g.rotate(skin.grill ? -0.25 : -0.35);
 
-    // caramelized rim & outer glow
+    // Caramelized end-nubs (like Plaintain.svg)
+    if (!skin.thin && !skin.grill) {
+      g.fillStyle = '#2a0800';
+      g.strokeStyle = skin.trail;
+      g.lineWidth = s * 0.03;
+      g.beginPath(); g.ellipse(0, -ry * 1.04, s * 0.09, s * 0.14, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(-rx * 0.08, ry * 1.04, s * 0.09, s * 0.14, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+
+    // Magic outer glow + multi-stop glossy body
     g.shadowColor = skin.trail;
-    g.shadowBlur = s * 0.55;
-    g.fillStyle = skin.rim;
+    g.shadowBlur = s * 0.6;
+    const body = g.createLinearGradient(-rx, -ry, rx, ry);
+    body.addColorStop(0, skin.core);
+    body.addColorStop(0.48, skin.mid);
+    body.addColorStop(1, skin.rim);
+    g.fillStyle = body;
     traceSlice(1);
     g.fill();
     g.shadowBlur = 0;
 
-    // golden-amber body
-    const body = g.createRadialGradient(-rx * 0.18, -ry * 0.22, s * 0.05, 0, 0, ry);
-    body.addColorStop(0, skin.core);
-    body.addColorStop(0.62, skin.mid);
-    body.addColorStop(1, skin.rim);
-    g.fillStyle = body;
-    traceSlice(0.89);
-    g.fill();
-
-    // 3-lobed plantain seed-pocket core
-    g.strokeStyle = 'rgba(120,60,10,0.32)';
-    g.lineWidth = s * 0.045;
-    g.beginPath();
-    g.ellipse(0, 0, rx * 0.28, ry * 0.3, 0, 0, Math.PI * 2);
+    // Crisp dark outline matching Plaintain.svg
+    g.strokeStyle = skin.flag ? '#0b6b3a' : '#4a0e00';
+    g.lineWidth = s * 0.095;
+    g.lineJoin = 'round';
+    traceSlice(1);
     g.stroke();
-    g.fillStyle = 'rgba(110,50,8,0.45)';
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 - 0.5;
-      g.beginPath();
-      g.ellipse(Math.cos(a) * rx * 0.14, Math.sin(a) * ry * 0.15, s * 0.042, s * 0.028, a, 0, Math.PI * 2);
-      g.fill();
-    }
 
-    // caramelised spots
-    g.fillStyle = skin.spots;
-    const spots = [[0.45, -0.5, 0.12], [-0.5, 0.35, 0.15], [0.3, 0.6, 0.09], [-0.35, -0.7, 0.08], [0.6, 0.15, 0.07]];
-    for (const [x, y, r] of spots) {
-      g.beginPath();
-      g.ellipse(x * rx, y * ry, r * s, r * s * 0.7, 0.6, 0, Math.PI * 2);
-      g.fill();
-    }
-
+    // Dish-specific overlays
     if (skin.grill) {
-      g.strokeStyle = 'rgba(25,10,3,0.75)';
+      g.strokeStyle = '#1f0802';
       g.lineWidth = s * 0.09;
       g.lineCap = 'round';
       for (let i = -1; i <= 1; i++) {
         g.beginPath();
-        g.moveTo(-rx * 0.75, i * ry * 0.42 - rx * 0.2);
-        g.lineTo(rx * 0.75, i * ry * 0.42 + rx * 0.2);
+        g.moveTo(-rx * 0.65, i * ry * 0.42 - rx * 0.18);
+        g.lineTo(rx * 0.72, i * ry * 0.42 + rx * 0.18);
         g.stroke();
       }
+      g.strokeStyle = 'rgba(255,111,0,0.65)';
+      g.lineWidth = s * 0.03;
+      g.stroke();
     }
     if (skin.glaze) {
-      const gl = g.createLinearGradient(-rx, -ry, rx, ry);
-      gl.addColorStop(0, 'rgba(229,56,59,0.0)');
-      gl.addColorStop(0.5, 'rgba(229,56,59,0.38)');
-      gl.addColorStop(1, 'rgba(122,15,36,0.5)');
+      const gl = g.createLinearGradient(-rx * 0.5, -ry * 0.5, rx, ry);
+      gl.addColorStop(0, 'rgba(229,56,59,0)');
+      gl.addColorStop(0.55, 'rgba(229,56,59,0.42)');
+      gl.addColorStop(1, 'rgba(122,15,36,0.65)');
       g.fillStyle = gl;
-      g.beginPath();
-      g.ellipse(0, 0, rx * 0.9, ry * 0.92, 0, 0, Math.PI * 2);
+      traceSlice(0.95);
       g.fill();
     }
     if (skin.flag) {
       g.save();
-      g.beginPath();
-      g.ellipse(0, 0, rx * 1.02, ry * 1.02, 0, 0, Math.PI * 2);
-      g.ellipse(0, 0, rx * 0.86, ry * 0.88, 0, 0, Math.PI * 2, true);
+      traceSlice(1.02);
+      traceSlice(0.84);
       g.clip('evenodd');
       g.fillStyle = '#0b8a47';
-      g.fillRect(-rx * 1.1, -ry * 1.1, rx * 2.2 / 3, ry * 2.2);
+      g.fillRect(-rx * 1.2, -ry * 1.2, rx * 2.4 / 3, ry * 2.4);
       g.fillStyle = '#f7f3e8';
-      g.fillRect(-rx * 1.1 + rx * 2.2 / 3, -ry * 1.1, rx * 2.2 / 3, ry * 2.2);
+      g.fillRect(-rx * 1.2 + rx * 2.4 / 3, -ry * 1.2, rx * 2.4 / 3, ry * 2.4);
       g.fillStyle = '#0b8a47';
-      g.fillRect(-rx * 1.1 + rx * 4.4 / 3, -ry * 1.1, rx * 2.2 / 3, ry * 2.2);
+      g.fillRect(-rx * 1.2 + rx * 4.8 / 3, -ry * 1.2, rx * 2.4 / 3, ry * 2.4);
       g.restore();
     }
 
-    // highlight
-    g.strokeStyle = 'rgba(255,255,230,0.55)';
-    g.lineWidth = s * 0.07;
+    // Caramelised spots
+    g.fillStyle = skin.spots;
+    const spots = [[0.42, -0.45, 0.11], [-0.45, 0.35, 0.13], [0.28, 0.56, 0.085], [-0.32, -0.62, 0.075]];
+    for (const [x, y, r] of spots) {
+      g.beginPath();
+      g.ellipse(x * rx, y * ry, r * s, r * s * 0.65, 0.5, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Bright glossy top-left highlight & inner neon pulse line (Plaintain.svg style)
+    g.strokeStyle = 'rgba(255,255,255,0.92)';
+    g.lineWidth = s * 0.075;
     g.lineCap = 'round';
     g.beginPath();
-    g.ellipse(0, 0, rx * 0.7, ry * 0.74, 0, Math.PI * 1.1, Math.PI * 1.45);
+    g.moveTo(-rx * 0.42, -ry * 0.52);
+    g.quadraticCurveTo(0, -ry * 0.62, rx * 0.38, -ry * 0.18);
     g.stroke();
+
+    g.strokeStyle = 'rgba(255,245,157,0.65)';
+    g.lineWidth = s * 0.04;
+    g.beginPath();
+    g.moveTo(-rx * 0.2, -ry * 0.25);
+    g.quadraticCurveTo(rx * 0.15, 0, rx * 0.18, ry * 0.48);
+    g.stroke();
+
+    // Small star sparkle
+    g.fillStyle = '#fff9c4';
+    g.beginPath();
+    g.arc(-rx * 0.18, -ry * 0.38, s * 0.045, 0, Math.PI * 2);
+    g.arc(rx * 0.25, ry * 0.15, s * 0.032, 0, Math.PI * 2);
+    g.fill();
+
     g.restore();
   }
 
