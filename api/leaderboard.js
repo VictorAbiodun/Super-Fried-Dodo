@@ -1,40 +1,36 @@
 // Vercel Serverless Function for Super Dodo global leaderboard.
-// Zero dependencies: uses Upstash/Vercel KV REST API if configured, otherwise warm in-memory store.
+// Persists globally via Vercel Blob (BLOB_READ_WRITE_TOKEN), automatically provisioned on Vercel.
+import { put, list } from '@vercel/blob';
 
-const KEY = 'super_dodo_leaderboard_v1';
+const BLOB_PATH = 'leaderboard.json';
 const MAX_ENTRIES = 25;
 
-function getKvConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
-}
-
-async function kvGet(kv) {
-  const res = await fetch(`${kv.url}/get/${encodeURIComponent(KEY)}`, {
-    headers: { Authorization: `Bearer ${kv.token}` }
-  });
-  if (!res.ok) throw new Error('KV read failed');
+async function readBoard() {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    if (!globalThis.__dodoBoard) globalThis.__dodoBoard = [];
+    return { entries: globalThis.__dodoBoard, shared: false };
+  }
+  const { blobs } = await list({ prefix: BLOB_PATH, limit: 1 });
+  if (!blobs.length) return { entries: [], shared: true };
+  const res = await fetch(`${blobs[0].url}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) return { entries: [], shared: true };
   const data = await res.json();
-  if (!data.result) return [];
-  return typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
+  return { entries: Array.isArray(data) ? data : [], shared: true };
 }
 
-async function kvSet(kv, entries) {
-  const res = await fetch(`${kv.url}/set/${encodeURIComponent(KEY)}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${kv.token}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(JSON.stringify(entries))
+async function writeBoard(entries) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    globalThis.__dodoBoard = entries;
+    return false;
+  }
+  await put(BLOB_PATH, JSON.stringify(entries), {
+    access: 'public',
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    cacheControlMaxAge: 0,
+    contentType: 'application/json'
   });
-  if (!res.ok) throw new Error('KV write failed');
-}
-
-function getMemoryBoard() {
-  if (!globalThis.__dodoBoard) globalThis.__dodoBoard = [];
-  return globalThis.__dodoBoard;
+  return true;
 }
 
 function sanitizeName(raw) {
@@ -46,12 +42,11 @@ function sanitizeName(raw) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const kv = getKvConfig();
 
   try {
     if (req.method === 'GET') {
-      const entries = kv ? await kvGet(kv) : getMemoryBoard();
-      return res.status(200).json({ entries, shared: Boolean(kv) });
+      const { entries, shared } = await readBoard();
+      return res.status(200).json({ entries, shared });
     }
 
     if (req.method === 'POST') {
@@ -64,7 +59,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Valid username and positive score required' });
       }
 
-      const entries = kv ? await kvGet(kv) : getMemoryBoard();
+      const { entries } = await readBoard();
       const idx = entries.findIndex((e) => e.username.toLowerCase() === username.toLowerCase());
       if (idx >= 0) {
         if (score > entries[idx].score) {
@@ -76,11 +71,9 @@ export default async function handler(req, res) {
 
       entries.sort((a, b) => b.score - a.score);
       const trimmed = entries.slice(0, MAX_ENTRIES);
+      const shared = await writeBoard(trimmed);
 
-      if (kv) await kvSet(kv, trimmed);
-      else globalThis.__dodoBoard = trimmed;
-
-      return res.status(200).json({ entries: trimmed, shared: Boolean(kv) });
+      return res.status(200).json({ entries: trimmed, shared });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
