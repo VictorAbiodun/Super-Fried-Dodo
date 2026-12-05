@@ -248,6 +248,42 @@ html, body {
   margin-top: 6px;
 }
 
+.actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.name-box {
+  margin: 0 0 12px;
+}
+
+.name-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.name-input::placeholder { color: var(--muted); opacity: 0.75; }
+.name-input:focus { border-color: var(--gold); background: var(--surface-2); }
+
 .btn {
   width: 100%;
   min-height: 54px;
@@ -392,6 +428,46 @@ html, body {
 }
 .new-best { color: var(--green); font-weight: 800; margin: 8px 0 4px; }
 #overScreen .actions { margin-top: 16px; }
+
+/* ---------- Leaderboard ---------- */
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 18px;
+  max-height: 46vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.board-row.me {
+  border-color: var(--gold);
+  background: #2e1e0c;
+}
+.board-rank {
+  width: 26px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-align: center;
+}
+.board-row:nth-child(1) .board-rank { color: var(--gold); }
+.board-row:nth-child(2) .board-rank { color: #e6dfd3; }
+.board-row:nth-child(3) .board-rank { color: #d98a4e; }
+.board-row canvas { width: 32px; height: 32px; flex-shrink: 0; }
+.board-name { flex: 1; font-weight: 700; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-score { font-family: var(--display); font-weight: 800; font-size: 0.95rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+.board-empty { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 0.9rem; }
 
 /* ---------- Rotate hint ---------- */
 #rotateHint {

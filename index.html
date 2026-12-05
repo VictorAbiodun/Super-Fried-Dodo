@@ -52,9 +52,16 @@
         <li><strong>6</strong> plantains to unlock</li>
         <li>Best <strong id="titleBest">0</strong></li>
       </ul>
+      <div class="name-box">
+        <label class="sr-only" for="usernameInput">Player name</label>
+        <input id="usernameInput" class="name-input" type="text" maxlength="16" placeholder="Your player name (for leaderboard)" autocomplete="nickname" />
+      </div>
       <div class="actions">
         <button class="btn btn-primary" id="startBtn">Start a run</button>
-        <button class="btn btn-secondary" id="kitchenBtn">Open the kitchen</button>
+        <div class="actions-row">
+          <button class="btn btn-secondary" id="kitchenBtn">Open the kitchen</button>
+          <button class="btn btn-secondary" id="boardBtn">Leaderboard</button>
+        </div>
       </div>
       <button class="btn-link hidden" id="installBtn">Install the game</button>
       <p class="hint" id="iosHint" hidden>On iPhone: tap Share, then Add to Home Screen to play fullscreen.</p>
@@ -103,7 +110,23 @@
       <p class="new-best hidden" id="newBest">New best score</p>
       <div class="actions">
         <button class="btn btn-primary" id="retryBtn">Start another run</button>
-        <button class="btn btn-secondary" id="overKitchenBtn">Open the kitchen</button>
+        <div class="actions-row">
+          <button class="btn btn-secondary" id="overKitchenBtn">Open the kitchen</button>
+          <button class="btn btn-secondary" id="overBoardBtn">Leaderboard</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Leaderboard -->
+  <section class="screen hidden" id="boardScreen">
+    <div class="panel panel-wide">
+      <h2 class="screen-title">Leaderboard</h2>
+      <p class="lede" id="boardNote">Top fried plantain flyers.</p>
+      <div class="board-list" id="boardList"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="boardStartBtn">Start a run</button>
+        <button class="btn btn-secondary" id="boardBackBtn">Back to title</button>
       </div>
     </div>
   </section>

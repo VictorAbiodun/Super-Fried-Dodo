@@ -7,9 +7,10 @@
   // Save data
   // ---------------------------------------------------------------------------
   const SAVE_KEY = 'super_dodo_v2';
+  const BOARD_CACHE_KEY = 'super_dodo_board_v1';
   const old = JSON.parse(localStorage.getItem('super_dodo_save') || 'null');
   const save = Object.assign(
-    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0 },
+    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '' },
     old ? { best: old.bestScore || 0, cowries: old.totalCowries || 0 } : {},
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
   );
@@ -1114,6 +1115,7 @@
   const screens = {
     title: document.getElementById('titleScreen'),
     kitchen: document.getElementById('kitchenScreen'),
+    board: document.getElementById('boardScreen'),
     pause: document.getElementById('pauseScreen'),
     over: document.getElementById('overScreen')
   };
@@ -1166,6 +1168,97 @@
     hud.classList.add('hidden');
     powerBar.classList.add('hidden');
     show('over');
+    submitScore(score);
+  }
+
+  // Leaderboard & Username
+  const usernameInput = document.getElementById('usernameInput');
+  usernameInput.value = save.username || '';
+  usernameInput.addEventListener('input', () => {
+    save.username = usernameInput.value.trim().slice(0, 16);
+    persist();
+  });
+
+  function mergeLocalScore(entries) {
+    if (!save.username || save.best <= 0) return entries;
+    const list = entries.slice();
+    const idx = list.findIndex((e) => e.username.toLowerCase() === save.username.toLowerCase());
+    if (idx >= 0) {
+      if (save.best > list[idx].score) list[idx] = { username: save.username, score: save.best, skin: save.skin };
+    } else {
+      list.push({ username: save.username, score: save.best, skin: save.skin });
+    }
+    list.sort((a, b) => b.score - a.score);
+    return list.slice(0, 25);
+  }
+
+  async function submitScore(runScore) {
+    const name = (save.username || '').trim();
+    if (!name || runScore <= 0) return;
+    try {
+      const res = await fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: name, score: runScore, skin: save.skin })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.entries)) {
+          localStorage.setItem(BOARD_CACHE_KEY, JSON.stringify(data.entries));
+        }
+      }
+    } catch {}
+  }
+
+  function renderBoard(entries, note) {
+    const list = document.getElementById('boardList');
+    document.getElementById('boardNote').textContent = note;
+    list.innerHTML = '';
+    if (!entries.length) {
+      list.innerHTML = '<div class="board-empty">No scores yet. Set your name and start a run!</div>';
+      return;
+    }
+    entries.forEach((entry, i) => {
+      const row = document.createElement('div');
+      const isMe = save.username && entry.username.toLowerCase() === save.username.toLowerCase();
+      row.className = 'board-row' + (isMe ? ' me' : '');
+      const cnv = document.createElement('canvas');
+      cnv.width = cnv.height = 64;
+      const skin = SKINS.find((s) => s.id === entry.skin) || SKINS[0];
+      paintPreview(cnv, 'dodo', skin);
+      const rank = document.createElement('div');
+      rank.className = 'board-rank';
+      rank.textContent = String(i + 1);
+      const nameEl = document.createElement('div');
+      nameEl.className = 'board-name';
+      nameEl.textContent = entry.username;
+      const scoreEl = document.createElement('div');
+      scoreEl.className = 'board-score';
+      scoreEl.textContent = Number(entry.score || 0).toLocaleString();
+      row.append(rank, cnv, nameEl, scoreEl);
+      list.appendChild(row);
+    });
+  }
+
+  async function openBoard() {
+    mode = 'title';
+    hud.classList.add('hidden');
+    const cached = JSON.parse(localStorage.getItem(BOARD_CACHE_KEY) || '[]');
+    renderBoard(mergeLocalScore(cached), 'Loading leaderboard...');
+    show('board');
+    try {
+      const res = await fetch('/api/leaderboard');
+      if (res.ok) {
+        const data = await res.json();
+        const merged = mergeLocalScore(data.entries || []);
+        localStorage.setItem(BOARD_CACHE_KEY, JSON.stringify(merged));
+        renderBoard(merged, data.shared
+          ? 'Global leaderboard — top fried plantain flyers.'
+          : 'Live demo leaderboard (cached locally on this device).');
+        return;
+      }
+    } catch {}
+    renderBoard(mergeLocalScore(cached), 'Offline — showing cached leaderboard.');
   }
 
   // Kitchen
@@ -1218,6 +1311,10 @@
   on('kitchenBtn', openKitchen);
   on('overKitchenBtn', openKitchen);
   on('kitchenBackBtn', toTitle);
+  on('boardBtn', openBoard);
+  on('overBoardBtn', openBoard);
+  on('boardStartBtn', startRun);
+  on('boardBackBtn', toTitle);
   on('pauseBtn', togglePause);
   on('resumeBtn', togglePause);
   on('quitBtn', toTitle);

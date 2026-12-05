@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(req).then((res) => {
       const copy = res.clone();
