@@ -81,44 +81,60 @@
     return c;
   }
 
-  // Fried plantain slice, cut on the diagonal
+  // Fried plantain slice: real diagonal slant-cut (or curved roasted Boli crescent)
   function drawDodo(g, cx, cy, s, skin) {
-    const rx = s * (skin.thin ? 0.8 : 0.62);
-    const ry = s * (skin.thin ? 0.8 : 1);
+    const rx = s * (skin.thin ? 0.82 : 0.64);
+    const ry = s * (skin.thin ? 0.82 : 1.04);
+    const traceSlice = (scale) => {
+      g.beginPath();
+      if (skin.grill) {
+        // Roasted Boli: curved whole/halved plantain crescent
+        const w = rx * 0.85 * scale, h = ry * 1.08 * scale;
+        g.moveTo(-w * 0.25, -h);
+        g.bezierCurveTo(w * 1.15, -h * 0.55, w * 1.15, h * 0.55, -w * 0.25, h);
+        g.bezierCurveTo(-w * 0.75, h * 0.5, -w * 0.75, -h * 0.5, -w * 0.25, -h);
+      } else {
+        // Real slant-cut dodo: asymmetric elongated diagonal slice
+        const w = rx * scale, h = ry * scale;
+        g.moveTo(0, -h);
+        g.bezierCurveTo(w * 1.12, -h * 0.65, w * 0.96, h * 0.45, -w * 0.08, h);
+        g.bezierCurveTo(-w * 1.08, h * 0.68, -w * 0.92, -h * 0.48, 0, -h);
+      }
+      g.closePath();
+    };
+
     g.save();
     g.translate(cx, cy);
-    g.rotate(-0.35);
+    g.rotate(skin.grill ? -0.25 : -0.35);
 
-    // soft glow
+    // caramelized rim & outer glow
     g.shadowColor = skin.trail;
     g.shadowBlur = s * 0.55;
     g.fillStyle = skin.rim;
-    g.beginPath();
-    g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    traceSlice(1);
     g.fill();
     g.shadowBlur = 0;
 
-    // caramel body
-    const body = g.createRadialGradient(-rx * 0.2, -ry * 0.25, s * 0.05, 0, 0, ry);
+    // golden-amber body
+    const body = g.createRadialGradient(-rx * 0.18, -ry * 0.22, s * 0.05, 0, 0, ry);
     body.addColorStop(0, skin.core);
-    body.addColorStop(0.6, skin.mid);
+    body.addColorStop(0.62, skin.mid);
     body.addColorStop(1, skin.rim);
     g.fillStyle = body;
-    g.beginPath();
-    g.ellipse(0, 0, rx * 0.9, ry * 0.92, 0, 0, Math.PI * 2);
+    traceSlice(0.89);
     g.fill();
 
-    // seed ring (plantain core)
-    g.strokeStyle = 'rgba(120,60,10,0.35)';
-    g.lineWidth = s * 0.05;
+    // 3-lobed plantain seed-pocket core
+    g.strokeStyle = 'rgba(120,60,10,0.32)';
+    g.lineWidth = s * 0.045;
     g.beginPath();
-    g.ellipse(0, 0, rx * 0.32, ry * 0.32, 0, 0, Math.PI * 2);
+    g.ellipse(0, 0, rx * 0.28, ry * 0.3, 0, 0, Math.PI * 2);
     g.stroke();
     g.fillStyle = 'rgba(110,50,8,0.45)';
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 - 0.5;
       g.beginPath();
-      g.arc(Math.cos(a) * rx * 0.16, Math.sin(a) * ry * 0.16, s * 0.035, 0, Math.PI * 2);
+      g.ellipse(Math.cos(a) * rx * 0.14, Math.sin(a) * ry * 0.15, s * 0.042, s * 0.028, a, 0, Math.PI * 2);
       g.fill();
     }
 
@@ -180,35 +196,39 @@
   function drawCowrie(g, cx, cy, s) {
     g.save();
     g.translate(cx, cy);
-    g.rotate(0.4);
+    g.rotate(0.35);
     g.shadowColor = 'rgba(255,240,200,0.8)';
     g.shadowBlur = s * 0.5;
-    const body = g.createRadialGradient(-s * 0.2, -s * 0.3, s * 0.1, 0, 0, s);
+    const body = g.createRadialGradient(-s * 0.18, -s * 0.28, s * 0.08, 0, 0, s);
     body.addColorStop(0, '#fffaf0');
-    body.addColorStop(0.7, '#efdcb6');
+    body.addColorStop(0.68, '#efdcb6');
     body.addColorStop(1, '#c9a874');
     g.fillStyle = body;
+    // Real cowrie: egg-shaped (wider posterior, narrower anterior)
     g.beginPath();
-    g.ellipse(0, 0, s * 0.62, s * 0.9, 0, 0, Math.PI * 2);
+    g.moveTo(0, -s * 0.92);
+    g.bezierCurveTo(s * 0.54, -s * 0.72, s * 0.72, s * 0.25, 0, s * 0.9);
+    g.bezierCurveTo(-s * 0.72, s * 0.25, -s * 0.54, -s * 0.72, 0, -s * 0.92);
+    g.closePath();
     g.fill();
     g.shadowBlur = 0;
-    // slit
-    g.strokeStyle = '#6b4a22';
-    g.lineWidth = s * 0.1;
+    // aperture slit
+    g.strokeStyle = '#5c3d19';
+    g.lineWidth = s * 0.11;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(0, -s * 0.62);
-    g.bezierCurveTo(s * 0.12, -s * 0.2, -s * 0.12, s * 0.2, 0, s * 0.62);
+    g.moveTo(0, -s * 0.64);
+    g.bezierCurveTo(s * 0.1, -s * 0.2, -s * 0.1, s * 0.2, 0, s * 0.64);
     g.stroke();
-    // teeth
+    // tooth-like ridges along both lips
     g.lineWidth = s * 0.05;
-    for (let i = -3; i <= 3; i++) {
-      const y = i * s * 0.16;
+    for (let i = -4; i <= 4; i++) {
+      const y = i * s * 0.13;
       g.beginPath();
       g.moveTo(-s * 0.04, y);
-      g.lineTo(-s * 0.16, y);
+      g.lineTo(-s * 0.17, y);
       g.moveTo(s * 0.04, y);
-      g.lineTo(s * 0.16, y);
+      g.lineTo(s * 0.17, y);
       g.stroke();
     }
     g.restore();
@@ -216,42 +236,42 @@
 
   function drawPepper(g, cx, cy, s) {
     g.save();
-    g.translate(cx, cy + s * 0.1);
+    g.translate(cx, cy + s * 0.12);
     g.shadowColor = 'rgba(229,56,59,0.9)';
     g.shadowBlur = s * 0.6;
-    const body = g.createRadialGradient(-s * 0.25, -s * 0.2, s * 0.05, 0, 0, s);
+    const body = g.createRadialGradient(-s * 0.25, -s * 0.15, s * 0.05, 0, 0, s);
     body.addColorStop(0, '#ff7a5c');
-    body.addColorStop(0.6, '#e5262b');
+    body.addColorStop(0.58, '#e5262b');
     body.addColorStop(1, '#8e0c12');
     g.fillStyle = body;
-    // scotch bonnet: lumpy squat lantern
+    // Ata rodo: squashed 4-lobed bonnet / tam-o'-shanter wider than tall
     g.beginPath();
-    const lobes = 5;
-    for (let i = 0; i <= 40; i++) {
-      const a = (i / 40) * Math.PI * 2;
-      const r = s * (0.72 + Math.sin(a * lobes) * 0.08) * (a > Math.PI * 0.2 && a < Math.PI * 0.8 ? 0.92 : 1);
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r * 0.82;
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const lobe = 1 + Math.sin(a * 4) * 0.1;
+      const x = Math.cos(a) * s * 0.88 * lobe;
+      const y = Math.sin(a) * s * 0.62 * lobe + (Math.sin(a) < -0.5 ? s * 0.08 : 0);
       i ? g.lineTo(x, y) : g.moveTo(x, y);
     }
+    g.closePath();
     g.fill();
     g.shadowBlur = 0;
-    // stem
+    // star-shaped green calyx & curved stem in top dimple
     g.fillStyle = '#2f8f3a';
     g.beginPath();
-    g.ellipse(0, -s * 0.6, s * 0.32, s * 0.13, 0, 0, Math.PI * 2);
+    g.ellipse(0, -s * 0.5, s * 0.3, s * 0.12, 0, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = '#2f8f3a';
-    g.lineWidth = s * 0.13;
+    g.lineWidth = s * 0.12;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(0, -s * 0.62);
-    g.quadraticCurveTo(s * 0.05, -s * 0.95, s * 0.28, -s * 1.0);
+    g.moveTo(0, -s * 0.52);
+    g.quadraticCurveTo(s * 0.05, -s * 0.86, s * 0.28, -s * 0.92);
     g.stroke();
-    // shine
-    g.fillStyle = 'rgba(255,255,255,0.45)';
+    // glossy skin highlight
+    g.fillStyle = 'rgba(255,255,255,0.48)';
     g.beginPath();
-    g.ellipse(-s * 0.3, -s * 0.15, s * 0.1, s * 0.2, 0.4, 0, Math.PI * 2);
+    g.ellipse(-s * 0.36, -s * 0.16, s * 0.11, s * 0.2, 0.5, 0, Math.PI * 2);
     g.fill();
     g.restore();
   }
@@ -476,21 +496,25 @@
   const rand = (a, b) => a + Math.random() * (b - a);
 
   function spawnMeteor() {
-    const r = rand(16, 30) * U;
+    // Super Starfish-style dramatic size variety: small, medium, and occasional giant boulders
+    const roll = Math.random();
+    const giant = roll > 0.82;
+    const r = (giant ? rand(48, 72) : roll < 0.3 ? rand(14, 21) : rand(24, 36)) * U;
     const pts = [];
-    const n = 9;
-    for (let i = 0; i < n; i++) pts.push(r * rand(0.78, 1.1));
+    const n = giant ? 12 : 9;
+    for (let i = 0; i < n; i++) pts.push(r * rand(0.76, 1.12));
     obstacles.push({
-      type: 'meteor', x: rand(r, W - r), y: -r * 2, r,
-      vx: rand(-0.6, 0.6) * U, vy: rand(0.95, 1.25),
-      rot: rand(0, 6.28), vrot: rand(-0.04, 0.04), pts,
+      type: 'meteor', x: rand(r, W - r), y: -r * 2.2, r,
+      vx: rand(-0.5, 0.5) * U, vy: giant ? rand(0.75, 0.95) : rand(0.95, 1.25),
+      rot: rand(0, 6.28), vrot: giant ? rand(-0.018, 0.018) : rand(-0.045, 0.045), pts,
       minD: Infinity, paid: false
     });
   }
   function spawnVortex() {
-    const r = 26 * U;
+    const mega = Math.random() > 0.72;
+    const r = (mega ? rand(36, 46) : rand(24, 30)) * U;
     obstacles.push({
-      type: 'vortex', x: rand(W * 0.2, W * 0.8), y: -r * 4, r, pull: r * 4.6,
+      type: 'vortex', x: rand(W * 0.22, W * 0.78), y: -r * 4, r, pull: r * (mega ? 5.2 : 4.5),
       vx: 0, vy: 0.85, rot: 0, minD: Infinity, paid: false
     });
   }
