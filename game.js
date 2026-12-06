@@ -653,6 +653,85 @@
     src.start(t);
     src.stop(t + dur);
   }
+
+  // Dual-deck seamless equal-power BGM crossfader (98 / 104 / 122 / 134 BPM)
+  const BGM_FILES = ['98 BPM.mp3', '104 BPM.mp3', '122 BPM.mp3', '134 BPM.mp3'];
+  const ZONE_BGM = [1, 2, 3, 0, 2]; // 104 -> 122 -> 134 -> 98 -> 122
+  const SECRET_BGM = [3, 2, 0, 1, 3, 2];
+  const bgmPos = [0, 0, 0, 0];
+  const bgmDecks = [new Audio(), new Audio()];
+  bgmDecks.forEach((d) => { d.loop = true; d.preload = 'auto'; d.playsInline = true; d.volume = 0; });
+
+  let bgmActiveDeck = 0;
+  let bgmCurIdx = -1;
+  let bgmFade = null; // { fromDeck, toDeck, fromIdx, start, dur }
+  let bgmMaster = 0.36;
+
+  function switchBgm(idx, fadeMs = 3000) {
+    if (!save.sound) { bgmCurIdx = idx; return; }
+    if (idx === bgmCurIdx && !bgmDecks[bgmActiveDeck].paused) return;
+
+    const fromDeck = bgmActiveDeck;
+    const toDeck = 1 - bgmActiveDeck;
+    const prevIdx = bgmCurIdx;
+    bgmActiveDeck = toDeck;
+    bgmCurIdx = idx;
+
+    const el = bgmDecks[toDeck];
+    const src = '/sounds/' + encodeURIComponent(BGM_FILES[idx]);
+    if (!el.src.endsWith(src)) el.src = src;
+
+    const resumeAt = bgmPos[idx] || 0;
+    const seekAndPlay = () => {
+      try {
+        if (el.duration && resumeAt > 0 && resumeAt < el.duration - 8) el.currentTime = resumeAt;
+      } catch {}
+      el.volume = 0;
+      el.play().catch(() => {});
+    };
+
+    if (el.readyState >= 1) seekAndPlay();
+    else {
+      el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+      el.play().catch(() => {});
+    }
+
+    if (prevIdx < 0 || bgmDecks[fromDeck].paused) {
+      bgmFade = { fromDeck: -1, toDeck, fromIdx: -1, start: performance.now(), dur: 1200 };
+    } else {
+      bgmFade = { fromDeck, toDeck, fromIdx: prevIdx, start: performance.now(), dur: fadeMs };
+    }
+  }
+
+  function tickBgm(now) {
+    if (!save.sound) {
+      bgmDecks.forEach((d) => { if (!d.paused) d.pause(); });
+      return;
+    }
+    const targetMaster = mode === 'play' ? 0.38 : 0.14;
+    bgmMaster += (targetMaster - bgmMaster) * 0.05;
+
+    if (bgmFade) {
+      const t = Math.max(0, Math.min(1, (now - bgmFade.start) / bgmFade.dur));
+      const gainIn = Math.max(0, Math.sin(t * Math.PI * 0.5));
+      const gainOut = Math.max(0, Math.cos(t * Math.PI * 0.5));
+      bgmDecks[bgmFade.toDeck].volume = Math.max(0, Math.min(1, bgmMaster * gainIn));
+      if (bgmFade.fromDeck >= 0) {
+        bgmDecks[bgmFade.fromDeck].volume = Math.max(0, Math.min(1, bgmMaster * gainOut));
+      }
+      if (t >= 1) {
+        if (bgmFade.fromDeck >= 0) {
+          const oldEl = bgmDecks[bgmFade.fromDeck];
+          if (bgmFade.fromIdx >= 0) bgmPos[bgmFade.fromIdx] = oldEl.currentTime || 0;
+          oldEl.pause();
+          oldEl.volume = 0;
+        }
+        bgmFade = null;
+      }
+    } else if (bgmCurIdx >= 0 && !bgmDecks[bgmActiveDeck].paused) {
+      bgmDecks[bgmActiveDeck].volume = Math.min(1, bgmMaster);
+    }
+  }
   const buzz = (ms) => { if (save.haptics && navigator.vibrate) navigator.vibrate(ms); };
 
   // ---------------------------------------------------------------------------
@@ -697,6 +776,7 @@
     show(null);
     hud.classList.remove('hidden');
     banner(ZONES[0].name, 'Zone 1');
+    switchBgm(ZONE_BGM[0], 1800);
     tone(440, 'triangle', 0.15, 0.07, 220);
     if (navigator.userAgent.includes('Android') && document.documentElement.requestFullscreen && !matchMedia('(display-mode: standalone)').matches) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -938,6 +1018,7 @@
         secretZoneIdx = (secretZoneIdx + 1) % SECRET_ZONES.length;
         zoneFade = 0;
         banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
+        switchBgm(SECRET_BGM[secretZoneIdx % SECRET_BGM.length], 3000);
         tone(640, 'triangle', 0.2, 0.06, 200);
       }
       if (--secretTimer <= 0) {
@@ -948,6 +1029,7 @@
         zoneFade = 0;
         flash = 0.7;
         banner(ZONES[zoneIdx].name, 'Returned to Lagos Space');
+        switchBgm(ZONE_BGM[zoneIdx], 2800);
         pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.55);
         floatText(player.x, player.y - 30 * U, 'Pulled back!', '#ff4d8d');
       }
@@ -956,6 +1038,7 @@
       if (z !== zoneIdx) {
         prevZone = zoneIdx; zoneIdx = z; zoneFade = 0;
         banner(ZONES[z].name, 'Zone ' + (Math.floor(distance / ZONE_LENGTH) + 1));
+        switchBgm(ZONE_BGM[z], 3200);
         tone(520, 'triangle', 0.25, 0.06, 260);
       }
       if (distance > 1600 && --wormholeT <= 0) {
@@ -1110,6 +1193,7 @@
           burst(p.x, p.y, '#ff4d8d', 28, 6);
           burst(p.x, p.y, '#6b0f2b', 18, 4);
           banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
+          switchBgm(SECRET_BGM[secretZoneIdx % SECRET_BGM.length], 2600);
           pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.6);
           buzz([20, 30, 40]);
           return;
@@ -1922,6 +2006,7 @@
     if (n === 6) acc = 0;
     draw();
     updateHud();
+    tickBgm(now);
     if (!screens.kitchen.classList.contains('hidden')) drawStagePreview(now);
     requestAnimationFrame(frame);
   }
@@ -2324,11 +2409,25 @@
   on('pauseBtn', togglePause);
   on('resumeBtn', togglePause);
   on('quitBtn', toTitle);
-  document.getElementById('soundToggle').addEventListener('change', (e) => { save.sound = e.target.checked; persist(); });
+  document.getElementById('soundToggle').addEventListener('change', (e) => {
+    save.sound = e.target.checked;
+    persist();
+    if (save.sound && bgmCurIdx >= 0) {
+      const el = bgmDecks[bgmActiveDeck];
+      if (el.paused) el.play().catch(() => {});
+    }
+  });
   document.getElementById('hapticsToggle').addEventListener('change', (e) => { save.haptics = e.target.checked; persist(); if (save.haptics) buzz(15); });
 
   // Auto-pause when the app goes to the background
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') togglePause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (mode === 'play') togglePause();
+      bgmDecks.forEach((d) => { if (!d.paused) d.pause(); });
+    } else if (save.sound && bgmCurIdx >= 0 && bgmDecks[bgmActiveDeck].paused) {
+      bgmDecks[bgmActiveDeck].play().catch(() => {});
+    }
+  });
   addEventListener('blur', () => { if (mode === 'play') togglePause(); });
 
   // Install prompt (Android / desktop Chrome) and iOS hint
