@@ -41,7 +41,10 @@
       <div class="hud-combo" id="combo"></div>
     </div>
     <div class="hud-right">
-      <div class="hud-chip"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><span id="cowries">0</span></div>
+      <div class="hud-currencies">
+        <div class="hud-chip hud-chip-sm" title="Dodo Cubes"><canvas class="chip-icon" data-sprite="bite" width="36" height="36"></canvas><span id="cubes">0</span></div>
+        <div class="hud-chip hud-chip-sm hud-chip-key" title="Cowries"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><span id="cowries">0</span></div>
+      </div>
       <button class="icon-btn" id="pauseBtn" aria-label="Pause game">
         <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>
       </button>
@@ -96,12 +99,16 @@
           <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <h2 class="shop-heading">The Kitchen</h2>
-        <div class="hud-chip"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><span id="kitchenCowries">0</span></div>
+        <div class="hud-currencies">
+          <div class="hud-chip hud-chip-sm" title="Dodo Cubes"><canvas class="chip-icon" data-sprite="bite" width="36" height="36"></canvas><span id="kitchenCubes">0</span></div>
+          <div class="hud-chip hud-chip-sm hud-chip-key" title="Cowries"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><span id="kitchenCowries">0</span></div>
+        </div>
       </header>
 
-      <div class="shop-tabs" role="tablist">
+      <div class="shop-tabs shop-tabs-3" role="tablist">
         <button type="button" class="shop-tab active" id="tabSkins" role="tab" aria-selected="true">Plantains</button>
-        <button type="button" class="shop-tab" id="tabUpgrades" role="tab" aria-selected="false">Power-Ups</button>
+        <button type="button" class="shop-tab" id="tabLoadout" role="tab" aria-selected="false">Loadout</button>
+        <button type="button" class="shop-tab" id="tabUpgrades" role="tab" aria-selected="false">Upgrades</button>
       </div>
 
       <!-- Tab 1: Hero Showcase + Roster Carousel -->
@@ -123,13 +130,20 @@
         <div class="stage-info">
           <h3 class="stage-name" id="stageName">Golden Dodo</h3>
           <p class="stage-desc" id="stageDesc">Classic sweet fried plantain.</p>
+          <div class="stage-perk" id="stagePerk"></div>
           <button type="button" class="btn stage-action" id="stageActionBtn">Equipped</button>
         </div>
 
         <div class="roster-rail" id="skinGrid" aria-label="Plantain roster"></div>
       </div>
 
-      <!-- Tab 2: Power-Up Upgrades -->
+      <!-- Tab 2: Race-the-Sun Style Attachments / Loadout -->
+      <div id="loadoutPane" class="shop-pane hidden">
+        <div class="loadout-slots" id="loadoutSlots"></div>
+        <div class="upgrade-list loadout-list" id="loadoutList"></div>
+      </div>
+
+      <!-- Tab 3: Power-Up Upgrades -->
       <div id="upgradesPane" class="shop-pane hidden">
         <div class="upgrade-list" id="upgradeBox"></div>
       </div>
@@ -155,14 +169,34 @@
     </div>
   </section>
 
+  <!-- Save Me! Cowrie Revive Prompt -->
+  <section class="screen hidden" id="reviveScreen">
+    <div class="panel revive-panel">
+      <span class="revive-eyebrow" id="reviveMeta">Zone 1 · 0 pts</span>
+      <h2 class="screen-title">Save Me?</h2>
+      <p class="lede" id="reviveCause">Use Cowries to clear the lane and keep flying!</p>
+      <div class="revive-timer-track"><div class="revive-timer-fill" id="reviveFill"></div></div>
+      <div class="revive-count" id="reviveCount">5s</div>
+      <div class="actions">
+        <button class="btn btn-primary revive-btn" id="reviveBtn">
+          <span>Continue</span>
+          <span class="revive-cost-pill"><canvas class="chip-icon" data-sprite="cowrie" width="36" height="36"></canvas><strong id="reviveCostNum">1</strong></span>
+        </button>
+        <button class="btn btn-secondary" id="reviveSkipBtn">No thanks</button>
+      </div>
+      <p class="hint" id="reviveWallet">You have 0 Cowries</p>
+    </div>
+  </section>
+
   <!-- Game over -->
   <section class="screen hidden" id="overScreen">
     <div class="panel">
       <h2 class="screen-title" id="overTitle">Omo, burnt!</h2>
       <p class="lede" id="overCause">Your plantain hit a burnt meteor.</p>
-      <div class="stats">
+      <div class="stats stats-4">
         <div><span>Score</span><strong id="overScore">0</strong></div>
         <div><span>Best</span><strong id="overBest">0</strong></div>
+        <div><span>Cubes</span><strong id="overCubes">+0</strong></div>
         <div><span>Cowries</span><strong id="overCowries">+0</strong></div>
       </div>
       <p class="new-best hidden" id="newBest">New best score</p>

@@ -79,22 +79,38 @@ html, body {
   letter-spacing: 0.02em;
 }
 
-.hud-right { display: flex; gap: 8px; align-items: center; }
+.hud-right { display: flex; gap: 6px; align-items: center; }
+
+.hud-currencies {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 
 .hud-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 8px;
-  background: rgba(18, 10, 5, 0.78);
+  gap: 5px;
+  height: 38px;
+  padding: 0 11px 0 7px;
+  background: rgba(18, 10, 5, 0.8);
   border: 1px solid var(--line);
   border-radius: 999px;
   font-weight: 800;
+  font-size: 0.84rem;
   font-variant-numeric: tabular-nums;
 }
+.hud-chip-sm {
+  height: 34px;
+  padding: 0 9px 0 6px;
+  font-size: 0.78rem;
+}
+.hud-chip-key {
+  border-color: rgba(255, 244, 224, 0.28);
+  background: rgba(42, 27, 16, 0.88);
+}
 
-.chip-icon { width: 22px; height: 22px; }
+.chip-icon { width: 19px; height: 19px; flex-shrink: 0; }
 
 .icon-btn {
   pointer-events: auto;
@@ -411,16 +427,19 @@ html, body {
   border-radius: 999px;
   gap: 4px;
 }
+.shop-tabs-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
 
 .shop-tab {
-  min-height: 38px;
+  min-height: 36px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-family: var(--display);
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: 0.74rem;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -517,10 +536,199 @@ html, body {
 }
 
 .stage-desc {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--muted);
-  margin: 4px auto 10px;
-  max-width: 32ch;
+  margin: 3px auto 8px;
+  max-width: 34ch;
+}
+
+.stage-perk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 auto 10px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: rgba(46, 196, 182, 0.12);
+  border: 1px solid rgba(46, 196, 182, 0.35);
+  color: #9bf6ec;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.stage-perk .slot-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 194, 61, 0.18);
+  border: 1px solid rgba(255, 194, 61, 0.38);
+  color: var(--gold);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.loadout-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, rgba(46, 196, 182, 0.12), rgba(30, 19, 11, 0.96));
+  border: 1px solid rgba(46, 196, 182, 0.32);
+  text-align: left;
+}
+.loadout-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.loadout-ship-name {
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.loadout-slot-count {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.loadout-ship-perk {
+  font-size: 0.74rem;
+  color: #9bf6ec;
+  font-weight: 700;
+}
+.slot-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.slot-chip {
+  flex: 1;
+  min-width: 110px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 228, 180, 0.25);
+  background: rgba(18, 10, 5, 0.55);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+.slot-chip.filled {
+  border-style: solid;
+  border-color: var(--gold);
+  background: rgba(255, 194, 61, 0.14);
+  color: var(--ink);
+}
+
+.loadout-list {
+  max-height: 36vh;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+.loadout-list::-webkit-scrollbar { width: 4px; }
+.loadout-list::-webkit-scrollbar-thumb { background: rgba(255, 228, 180, 0.22); border-radius: 999px; }
+
+.attach-glyph {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 1.2rem;
+  background: rgba(255, 194, 61, 0.14);
+  border: 1px solid rgba(255, 194, 61, 0.3);
+}
+.upgrade-card.is-equipped {
+  border-color: var(--gold);
+  background: #2e1e0c;
+}
+.upgrade-card.is-equipped .upgrade-cost {
+  background: rgba(31, 161, 90, 0.22);
+  color: #7ef0b5;
+  border: 1px solid rgba(31, 161, 90, 0.5);
+}
+.upgrade-card.is-owned .upgrade-cost {
+  background: var(--surface-2);
+  color: var(--gold);
+  border: 1px solid var(--gold);
+}
+.upgrade-cost.cowrie-cost {
+  background: #fff4e0;
+  color: #2a1402;
+}
+.upgrade-card.cant-afford .upgrade-cost.cowrie-cost {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* Save Me Revive Modal */
+.revive-panel {
+  max-width: 360px;
+  padding: 22px 18px;
+  border-radius: var(--r-lg);
+  background: rgba(24, 14, 7, 0.94);
+  border: 1.5px solid rgba(255, 194, 61, 0.45);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.revive-eyebrow {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 194, 61, 0.16);
+  border: 1px solid rgba(255, 194, 61, 0.35);
+  color: var(--gold);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.revive-timer-track {
+  width: 100%;
+  height: 8px;
+  margin: 16px 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.revive-timer-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2ec4b6, var(--gold));
+  transition: width 0.08s linear;
+}
+.revive-count {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--gold);
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.revive-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.revive-cost-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  background: rgba(42, 20, 2, 0.18);
+  font-size: 0.88rem;
 }
 
 .stage-action {
@@ -681,6 +889,9 @@ html, body {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin: 20px 0 8px;
+}
+.stats-4 {
+  grid-template-columns: repeat(2, 1fr);
 }
 .stats div {
   padding: 12px 6px;

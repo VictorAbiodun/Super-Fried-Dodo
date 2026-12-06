@@ -9,13 +9,27 @@
   const SAVE_KEY = 'super_dodo_v2';
   const old = JSON.parse(localStorage.getItem('super_dodo_save') || 'null');
   const save = Object.assign(
-    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pin: '', pepperLvl: 0, emuLvl: 0, partyLvl: 0 },
+    {
+      best: 0, cubes: 0, cowries: 0,
+      unlocked: ['dodo'], skin: 'dodo',
+      attachments: [], loadout: [],
+      sound: true, haptics: true, runs: 0,
+      username: '', pin: '',
+      pepperLvl: 0, emuLvl: 0, partyLvl: 0
+    },
     old ? { best: old.bestScore || 0, cowries: old.totalCowries || 0 } : {},
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
   );
-  const PEPPER_COSTS = [35, 75, 140, 240, 400];
-  const EMU_COSTS = [40, 85, 150, 250, 380];
-  const PARTY_COSTS = [50, 100, 175, 280, 420];
+  if (!Array.isArray(save.unlocked)) save.unlocked = ['dodo'];
+  if (!Array.isArray(save.attachments)) save.attachments = [];
+  if (!Array.isArray(save.loadout)) save.loadout = [];
+  save.cubes = Math.max(0, Math.floor(Number(save.cubes) || 0));
+  save.cowries = Math.max(0, Math.floor(Number(save.cowries) || 0));
+
+  // Everyday Power-Up upgrades are bought with Dodo Cubes (Coins)
+  const PEPPER_COSTS = [120, 260, 480, 800, 1250];
+  const EMU_COSTS = [140, 300, 540, 880, 1350];
+  const PARTY_COSTS = [160, 340, 600, 960, 1450];
   const pepperMax = () => 300 + (save.pepperLvl || 0) * 120; // 5s -> 15s
   const emuMax = () => 360 + (save.emuLvl || 0) * 96;       // 6s -> 14s
   const partyMax = () => 480 + (save.partyLvl || 0) * 96;   // 8s -> 16s
@@ -24,28 +38,112 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------------------------------------------------------------------------
-  // Content
+  // Content: 9 Playable Plantain Ships (Signature Perks + Attachment Slots)
   // ---------------------------------------------------------------------------
   const SKINS = [
-    { id: 'dodo', name: 'Golden Dodo', tag: 'Street Classic', desc: 'Classic sweet fried plantain.', cost: 0,
-      core: '#ffe27a', mid: '#f5a524', rim: '#8a3a0a', trail: '#ffc23d', spots: 'rgba(150,60,8,0.55)' },
-    { id: 'boli', name: 'Roasted Boli', tag: 'Smoky Charcoal', desc: 'Charcoal-grilled crescent, leaves embers.', cost: 15,
-      core: '#f7cf7a', mid: '#cf7f2e', rim: '#3a1808', trail: '#ff6a1a', spots: 'rgba(30,12,4,0.7)', grill: true },
-    { id: 'kpekere', name: 'Kpekere Chip', tag: 'Crispy Chip', desc: 'Thin, crunchy wavy-cut plantain chip.', cost: 30,
-      core: '#fff3b8', mid: '#f0cf5e', rim: '#b27b1c', trail: '#fff07a', spots: 'rgba(170,110,20,0.45)', thin: true },
-    { id: 'zobo', name: 'Zobo Glazed', tag: 'Hibiscus Glaze', desc: 'Glossy crimson hibiscus glaze & red trail.', cost: 50,
-      core: '#ffcf86', mid: '#e0673a', rim: '#7a0f24', trail: '#e5383b', spots: 'rgba(120,10,30,0.55)', glaze: true },
-    { id: 'eagles', name: 'Green-White-Green', tag: 'Match Day', desc: 'Match-day dodo trimmed in national colours.', cost: 80,
-      core: '#ffe27a', mid: '#f5a524', rim: '#0b6b3a', trail: '#1fa15a', spots: 'rgba(150,60,8,0.5)', flag: true },
-    { id: 'ata', name: 'Ata Rodo Dodo', tag: 'Pepper Sauce', desc: 'Tossed in fiery scotch-bonnet sauce.', cost: 120,
-      core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true },
-    { id: 'ikire', name: 'Dodo Ikire', tag: 'Osun Delicacy', desc: 'Deeply caramelized over-ripe spicy dodo.', cost: 160,
-      core: '#ffbe55', mid: '#b84a0c', rim: '#2b0d02', trail: '#ff7a1a', spots: 'rgba(40,10,2,0.8)' },
-    { id: 'gizdodo', name: 'Gizdodo', tag: 'Party Legend', desc: 'Small-chops favourite in rich pepper glaze.', cost: 240,
-      core: '#ffd166', mid: '#d94814', rim: '#611008', trail: '#ff4d2e', spots: 'rgba(130,20,10,0.75)', glaze: true },
-    { id: 'frittata', name: 'Plantain Frittata', tag: 'Brunch Crown', desc: 'Baked golden slice crowned with bell peppers.', cost: 360,
-      core: '#fff2a6', mid: '#f2b705', rim: '#218344', trail: '#ffe066', spots: 'rgba(220,45,35,0.7)' }
+    {
+      id: 'dodo', name: 'Golden Dodo', tag: 'Street Classic',
+      desc: 'Classic sweet fried plantain.',
+      cost: 0, currency: 'cubes', slots: 1,
+      perkLabel: '+10% bonus Dodo Cubes chance',
+      cubeBonusChance: 0.1,
+      core: '#ffe27a', mid: '#f5a524', rim: '#8a3a0a', trail: '#ffc23d', spots: 'rgba(150,60,8,0.55)'
+    },
+    {
+      id: 'boli', name: 'Roasted Boli', tag: 'Smoky Charcoal',
+      desc: 'Charcoal-grilled crescent, leaves embers.',
+      cost: 150, currency: 'cubes', slots: 1,
+      perkLabel: 'Multi-Shield: stack up to 3 Shields',
+      maxShields: 3,
+      core: '#f7cf7a', mid: '#cf7f2e', rim: '#3a1808', trail: '#ff6a1a', spots: 'rgba(30,12,4,0.7)', grill: true
+    },
+    {
+      id: 'kpekere', name: 'Kpekere Chip', tag: 'Crispy Chip',
+      desc: 'Thin, crunchy wavy-cut plantain chip.',
+      cost: 300, currency: 'cubes', slots: 1,
+      perkLabel: 'Razor Thin: 20% smaller hazard hitbox',
+      hitboxScale: 0.8,
+      core: '#fff3b8', mid: '#f0cf5e', rim: '#b27b1c', trail: '#fff07a', spots: 'rgba(170,110,20,0.45)', thin: true
+    },
+    {
+      id: 'zobo', name: 'Zobo Glazed', tag: 'Hibiscus Glaze',
+      desc: 'Glossy crimson hibiscus glaze & red trail.',
+      cost: 500, currency: 'cubes', slots: 1,
+      perkLabel: 'Sweet Pull: built-in passive Cube magnet',
+      magnetR: 115,
+      core: '#ffcf86', mid: '#e0673a', rim: '#7a0f24', trail: '#e5383b', spots: 'rgba(120,10,30,0.55)', glaze: true
+    },
+    {
+      id: 'eagles', name: 'Green-White-Green', tag: 'Match Day',
+      desc: 'Match-day dodo trimmed in national colours.',
+      cost: 800, currency: 'cubes', slots: 2,
+      perkLabel: 'Match-Day Combo: +50% combo duration',
+      comboMult: 1.5,
+      core: '#ffe27a', mid: '#f5a524', rim: '#0b6b3a', trail: '#1fa15a', spots: 'rgba(150,60,8,0.5)', flag: true
+    },
+    {
+      id: 'ata', name: 'Ata Rodo Dodo', tag: 'Pepper Sauce',
+      desc: 'Tossed in fiery scotch-bonnet sauce.',
+      cost: 1200, currency: 'cubes', slots: 2,
+      perkLabel: 'Extra Spice: +3s Pepper & +50% smash pts',
+      pepperBonus: 180, smashMult: 1.5,
+      core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true
+    },
+    {
+      id: 'ikire', name: 'Dodo Ikire', tag: 'Osun Delicacy',
+      desc: 'Deeply caramelized over-ripe spicy dodo.',
+      cost: 15, currency: 'cowries', slots: 2,
+      perkLabel: 'Street Hustle: 2x Dodo Cubes collected',
+      cubeMult: 2,
+      core: '#ffbe55', mid: '#b84a0c', rim: '#2b0d02', trail: '#ff7a1a', spots: 'rgba(40,10,2,0.8)'
+    },
+    {
+      id: 'gizdodo', name: 'Gizdodo', tag: 'Party Legend',
+      desc: 'Small-chops favourite in rich pepper glaze.',
+      cost: 25, currency: 'cowries', slots: 2,
+      perkLabel: 'Party Fever: Start shielded & +25% score',
+      startShield: 1, scoreMult: 1.25,
+      core: '#ffd166', mid: '#d94814', rim: '#611008', trail: '#ff4d2e', spots: 'rgba(130,20,10,0.75)', glaze: true
+    },
+    {
+      id: 'frittata', name: 'Plantain Frittata', tag: 'Brunch Crown',
+      desc: 'Baked golden slice crowned with bell peppers.',
+      cost: 40, currency: 'cowries', slots: 2,
+      perkLabel: 'Royal Cruiser: 2 Shields + Magnet + 35% pts',
+      maxShields: 2, magnetR: 95, scoreMult: 1.35,
+      core: '#fff2a6', mid: '#f2b705', rim: '#218344', trail: '#ffe066', spots: 'rgba(220,45,35,0.7)'
+    }
   ];
+
+  // Race-the-Sun style modular attachments snapped into each Plantain's Loadout Slots
+  const ATTACHMENTS = [
+    { id: 'shield_bay', name: 'Shield Bay', glyph: '🛡️', desc: '+1 Max Enamel Shield capacity', cost: 250, currency: 'cubes' },
+    { id: 'cube_magnet', name: 'Garri Pull', glyph: '🧲', desc: 'Passive magnet pulls nearby Cubes & Cowries', cost: 320, currency: 'cubes' },
+    { id: 'score_boost', name: 'Jollof Turbo', glyph: '🔥', desc: '+25% score bonus on every run', cost: 450, currency: 'cubes' },
+    { id: 'start_shield', name: 'Leaf Armor', glyph: '🍃', desc: 'Start every run with 1 Enamel Shield', cost: 8, currency: 'cowries' },
+    { id: 'headstart', name: 'Okada Launch', glyph: '⚡', desc: '3.5s invincible Nitro boost at run start', cost: 12, currency: 'cowries' },
+    { id: 'cowrie_luck', name: 'Cowrie Sense', glyph: '🐚', desc: '2x Cowrie drop chance during runs', cost: 18, currency: 'cowries' }
+  ];
+
+  function activeLoadout() {
+    const s = currentSkin();
+    return (save.loadout || []).filter((id) => save.attachments.includes(id)).slice(0, s.slots || 1);
+  }
+  function hasAttachment(id) { return activeLoadout().includes(id); }
+  function maxShields() { return (currentSkin().maxShields || 1) + (hasAttachment('shield_bay') ? 1 : 0); }
+  function passiveMagnetR() { return ((currentSkin().magnetR || 0) + (hasAttachment('cube_magnet') ? 110 : 0)) * U; }
+  function scoreBoostMult() { return (currentSkin().scoreMult || 1) + (hasAttachment('score_boost') ? 0.25 : 0); }
+  function comboDuration() { return Math.round(200 * (currentSkin().comboMult || 1)); }
+  function startingShields() { return Math.min(maxShields(), (currentSkin().startShield || 0) + (hasAttachment('start_shield') ? 1 : 0)); }
+  function pepperRunMax() { return pepperMax() + (currentSkin().pepperBonus || 0); }
+  function walletOf(cur) { return cur === 'cowries' ? save.cowries : save.cubes; }
+  function spendCurrency(cur, amt) {
+    if (cur === 'cowries') save.cowries = Math.max(0, save.cowries - amt);
+    else save.cubes = Math.max(0, save.cubes - amt);
+  }
+  function fmtPrice(cost, cur) {
+    return `${cost.toLocaleString()} ${cur === 'cowries' ? (cost === 1 ? 'Cowrie' : 'Cowries') : 'Cubes'}`;
+  }
 
   const ZONES = [
     { name: 'Eko Third Mainland', top: '#24130a', bot: '#0b0503', neb: ['rgba(232,147,12,0.30)', 'rgba(180,70,10,0.22)'], star: '255,226,170' },
@@ -456,6 +554,7 @@
     const size = cnv.width;
     g.clearRect(0, 0, size, size);
     if (kind === 'cowrie') drawCowrie(g, size / 2, size / 2, size * 0.34);
+    else if (kind === 'bite') drawBite(g, size / 2, size / 2, size * 0.34);
     else if (skin && skin.id === 'dodo' && svgReady('dodo')) g.drawImage(svgImgs.dodo, size * 0.08, size * 0.08, size * 0.84, size * 0.84);
     else drawDodo(g, size / 2, size / 2, size * 0.3, skin);
   }
@@ -1121,10 +1220,13 @@
   // ---------------------------------------------------------------------------
   // Game state
   // ---------------------------------------------------------------------------
-  let mode = 'title'; // title | play | paused | dying | over
+  let mode = 'title'; // title | play | paused | dying | revive | over
   let player = null;
   let obstacles = [], pickups = [], particles = [], texts = [];
-  let score = 0, combo = 1, comboTimer = 0, runCowries = 0;
+  let score = 0, scoreCarry = 0, combo = 1, comboTimer = 0, runCubes = 0, runCowries = 0;
+  let revivesUsed = 0, reviveTimer = 0;
+  const REVIVE_FRAMES = 5 * 60; // 5-second Save Me countdown
+  const reviveCost = () => Math.pow(2, revivesUsed); // 1 -> 2 -> 4 Cowries
   const ZONE_FRAMES = 80 * 60; // 1 minute 20 seconds per zone & song at 60 Hz
   let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1, zoneFrame = 0, zoneNumber = 1;
   let spawnT = 0, pickupT = 0, streakT = 0, wormholeT = 0;
@@ -1134,6 +1236,15 @@
   let drunkPopup = null;
   let shake = 0, flash = 0, dyingT = 0, deathCause = 'meteor';
   let timeAlive = 0;
+
+  function addScore(rawPts) {
+    scoreCarry += rawPts * scoreBoostMult();
+    const whole = Math.floor(scoreCarry);
+    if (whole > 0) {
+      score += whole;
+      scoreCarry -= whole;
+    }
+  }
 
   function newPlayer() {
     return { x: W / 2, y: H * 0.74, r: 17 * U, tilt: 0, vx: 0, trail: [] };
@@ -1150,10 +1261,13 @@
     unlockAudio(true);
     player = newPlayer();
     obstacles = []; pickups = []; particles = []; texts = [];
-    score = 0; combo = 1; comboTimer = 0; runCowries = 0;
+    score = 0; scoreCarry = 0; combo = 1; comboTimer = 0; runCubes = 0; runCowries = 0;
+    revivesUsed = 0; reviveTimer = 0;
     distance = 0; zoneIdx = 0; prevZone = 0; zoneFade = 1; zoneFrame = 0; zoneNumber = 1;
     spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
-    power = 0; emuTimer = 0; shieldHits = 0; magnetTimer = 0; jollofTimer = 0; nitroTimer = 0; invulnTimer = 0;
+    power = 0; emuTimer = 0; magnetTimer = 0; jollofTimer = 0; invulnTimer = 0;
+    shieldHits = startingShields();
+    nitroTimer = hasAttachment('headstart') ? 210 : 0; // 3.5s Okada Launch headstart
     inSecret = false; secretTimer = 0; secretZoneIdx = 0; secretStepT = 0; drunkPopup = null;
     shake = 0; flash = 0; timeAlive = 0; dieSubmitted = false; justPostedName = '';
     speed = baseSpeed();
@@ -1161,6 +1275,11 @@
     show(null);
     hud.classList.remove('hidden');
     banner(ZONES[0].name, 'Zone 1');
+    if (shieldHits > 0) floatText(player.x, player.y - 38 * U, shieldHits > 1 ? `Shield x${shieldHits} ready!` : 'Shield ready!', '#9bf6ec');
+    if (nitroTimer > 0) {
+      floatText(player.x, player.y - 62 * U, 'OKADA LAUNCH!', '#80f5ff');
+      pickSfx(['p2', 'whoosh2'], 0.58);
+    }
     ensureBgmPlaying();
     tone(440, 'triangle', 0.15, 0.07, 220);
     if (navigator.userAgent.includes('Android') && document.documentElement.requestFullscreen && !matchMedia('(display-mode: standalone)').matches) {
@@ -1257,16 +1376,18 @@
 
   function spawnPickup() {
     const roll = Math.random();
+    const capShields = maxShields();
+    const cowrieThreshold = hasAttachment('cowrie_luck') ? 0.74 : 0.79; // Cowries are rare like Subway Surfers Keys
     let kind = 'bite';
     if (roll > 0.965 && nitroTimer === 0) kind = 'nitro';
     else if (roll > 0.94 && power === 0) kind = 'pepper';
     else if (roll > 0.915 && emuTimer === 0) kind = 'emu';
-    else if (roll > 0.89 && shieldHits === 0) kind = 'shield';
-    else if (roll > 0.865 && magnetTimer === 0) kind = 'magnet';
-    else if (roll > 0.84 && jollofTimer === 0) kind = 'jollof';
-    else if (roll > 0.72) kind = 'cowrie';
+    else if (roll > 0.885 && shieldHits < capShields) kind = 'shield';
+    else if (roll > 0.86 && magnetTimer === 0) kind = 'magnet';
+    else if (roll > 0.835 && jollofTimer === 0) kind = 'jollof';
+    else if (roll > cowrieThreshold) kind = 'cowrie';
     if (kind === 'bite' && Math.random() < 0.55) {
-      // a short line of bites, like a trail to follow
+      // a short line of Dodo Cubes (Coins), like a trail to follow
       const x0 = rand(40 * U, W - 40 * U), dx = rand(-14, 14) * U;
       for (let i = 0; i < 5; i++) pickups.push({ kind, x: Math.max(20, Math.min(W - 20, x0 + dx * i)), y: -20 - i * 34 * U, ph: i * 0.6 });
       return;
@@ -1357,7 +1478,19 @@
     if (mode === 'dying') {
       dyingT--;
       if (shake > 0) shake *= 0.9;
-      if (dyingT <= 0) gameOver();
+      if (dyingT <= 0) {
+        if (canOfferRevive()) openRevive();
+        else gameOver();
+      }
+      return;
+    }
+    if (mode === 'revive') {
+      reviveTimer--;
+      const pct = Math.max(0, (reviveTimer / REVIVE_FRAMES) * 100);
+      reviveFillEl.style.width = pct + '%';
+      const secs = Math.max(0, Math.ceil(reviveTimer / 60));
+      setText(reviveCountEl, 'rv', secs + 's');
+      if (reviveTimer <= 0) declineRevive();
       return;
     }
     if (mode !== 'play') return;
@@ -1381,7 +1514,7 @@
     const speedMult = nitroTimer > 0 ? 2.75 : emuTimer > 0 ? 0.5 : 1;
     distance += (speed / sy);
     speed = baseSpeed() * speedMult;
-    score += combo * (jollofTimer > 0 ? 2 : 1);
+    addScore(combo * (jollofTimer > 0 ? 2 : 1));
     if (jollofTimer === 0 && comboTimer > 0 && --comboTimer === 0) combo = 1;
     if (power > 0) power--;
     if (emuTimer > 0) emuTimer--;
@@ -1477,9 +1610,9 @@
   const CALLOUTS = ['Sharp!', 'Too sweet!', 'Odogwu!', 'Chai, close!'];
   function payNearMiss(o) {
     combo = Math.min(10, combo + 1);
-    comboTimer = 200;
+    comboTimer = comboDuration();
     const pts = 50 * combo;
-    score += pts;
+    addScore(pts);
     const word = combo >= 4 ? `Odogwu! x${combo}` : combo > 2 ? `${CALLOUTS[combo % CALLOUTS.length]} x${combo}` : 'Sharp!';
     floatText(player.x, player.y - 34 * U, word, '#7ef0d0');
     tone(620 + combo * 45, 'sine', 0.09, 0.05);
@@ -1488,6 +1621,7 @@
 
   function updateObstacles(sy) {
     const p = player;
+    const pr = p.r * (currentSkin().hitboxScale || 1);
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
 
@@ -1497,14 +1631,14 @@
         o.phase += 0.3;
         const dy = Math.abs(p.y - o.y);
         const gl = o.x - o.gap / 2, gr = o.x + o.gap / 2;
-        const inGap = p.x - p.r * 0.6 > gl && p.x + p.r * 0.6 < gr;
-        if (dy < o.h / 2 + p.r * 0.6) {
+        const inGap = p.x - pr * 0.6 > gl && p.x + pr * 0.6 < gr;
+        if (dy < o.h / 2 + pr * 0.6) {
           if (!inGap) {
             return hitHazard(o, i, 'streak') ? undefined : undefined;
           }
-          o.minD = Math.min(o.minD, p.x - p.r - gl, gr - (p.x + p.r));
+          o.minD = Math.min(o.minD, p.x - pr - gl, gr - (p.x + pr));
         }
-        if (!o.paid && o.y > p.y + p.r) {
+        if (!o.paid && o.y > p.y + pr) {
           o.paid = true;
           if (o.minD < 22 * U) payNearMiss(o);
         }
@@ -1518,7 +1652,7 @@
         o.x += o.vx;
         o.phase += 0.35;
         const adx = Math.abs(p.x - o.x), ady = Math.abs(p.y - o.y);
-        const hitW = o.w * 0.41 + p.r * 0.5, hitH = o.h * 0.33 + p.r * 0.5;
+        const hitW = o.w * 0.41 + pr * 0.5, hitH = o.h * 0.33 + pr * 0.5;
         if (adx < hitW && ady < hitH) {
           hitHazard(o, i, 'danfo');
           if (mode !== 'play') return;
@@ -1555,12 +1689,12 @@
         const t = Math.max(0, Math.min(1, ((p.x - ax) * abx + (p.y - ay) * aby) / (abx * abx + aby * aby || 1)));
         const cx = ax + t * abx, cy = ay + t * aby;
         const d = Math.hypot(p.x - cx, p.y - cy);
-        if (d < o.r + p.r * 0.68) {
+        if (d < o.r + pr * 0.68) {
           hitHazard(o, i, 'skewer');
           if (mode !== 'play') return;
           continue;
         }
-        o.minD = Math.min(o.minD, d - o.r - p.r * 0.68);
+        o.minD = Math.min(o.minD, d - o.r - pr * 0.68);
         if (!o.paid && o.y - o.len * 0.5 > p.y) {
           o.paid = true;
           if (o.minD < 24 * U && o.minD > 0) payNearMiss(o);
@@ -1634,12 +1768,12 @@
       }
 
       const hitR = o.type === 'vortex' ? o.r * 0.55 : o.r * 0.82;
-      if (d < hitR + p.r * 0.72) {
+      if (d < hitR + pr * 0.72) {
         hitHazard(o, i, o.type);
         if (mode !== 'play') return;
         continue;
       }
-      o.minD = Math.min(o.minD, d - hitR - p.r * 0.72);
+      o.minD = Math.min(o.minD, d - hitR - pr * 0.72);
       if (!o.paid && o.y - (o.r) > p.y) {
         o.paid = true;
         if (o.minD < 24 * U && o.minD > 0) payNearMiss(o);
@@ -1649,12 +1783,13 @@
   }
 
   function hitHazard(o, i, cause) {
+    const smMult = currentSkin().smashMult || 1;
     if (nitroTimer > 0) {
-      smash(o, i, o.x, o.y, 150, '#00d4ff');
+      smash(o, i, o.x, o.y, Math.round(150 * smMult), '#00d4ff');
       return true;
     }
     if (power > 0 && o.type !== 'vortex') {
-      smash(o, i, o.x, o.y, 120, '#ff7a1a');
+      smash(o, i, o.x, o.y, Math.round(120 * smMult), '#ff7a1a');
       return true;
     }
     if (invulnTimer > 0) return true;
@@ -1664,7 +1799,8 @@
       shake = reducedMotion ? 0 : 8 * U;
       flash = 0.55;
       burst(player.x, player.y, '#2ec4b6', 24, 5.5);
-      floatText(player.x, player.y - 26 * U, 'Shield saved you!', '#9bf6ec');
+      const msg = shieldHits > 0 ? `Shield saved you! (${shieldHits} left)` : 'Shield saved you!';
+      floatText(player.x, player.y - 26 * U, msg, '#9bf6ec');
       playSfx('warp1', 0.65);
       buzz([25, 20, 25]);
       if (o.type !== 'streak') obstacles.splice(i, 1);
@@ -1678,7 +1814,7 @@
     burst(x, y, col, 18, 5);
     burst(x, y, '#2a1408', 10, 3);
     floatText(x, y, '+' + pts, col);
-    score += pts;
+    addScore(pts);
     playSfx('hit', 0.42, 0.7);
     buzz(15);
     shake = Math.max(shake, 5 * U);
@@ -1687,7 +1823,9 @@
 
   function updatePickups() {
     const p = player;
-    const magnetR = magnetTimer > 0 ? Math.max(W, H) : power > 0 ? 120 * U : 0;
+    const baseMag = passiveMagnetR();
+    const magnetR = magnetTimer > 0 ? Math.max(W, H) : Math.max(baseMag, power > 0 ? 120 * U : 0);
+    const skin = currentSkin();
     for (let i = pickups.length - 1; i >= 0; i--) {
       const c = pickups[i];
       c.y += speed * 0.95;
@@ -1699,17 +1837,22 @@
       }
       if (d < p.r + 14 * U) {
         if (c.kind === 'bite') {
-          score += 10 * combo * (jollofTimer > 0 ? 2 : 1);
+          let gained = skin.cubeMult || 1;
+          if (skin.cubeBonusChance && Math.random() < skin.cubeBonusChance) gained += 1;
+          runCubes += gained;
+          save.cubes += gained;
+          addScore(10 * combo * (jollofTimer > 0 ? 2 : 1));
           burst(c.x, c.y, '#ffc23d', 6, 2.5);
+          if (gained > 1) floatText(c.x, c.y - 10, `+${gained} cubes`, '#ffc23d');
         } else if (c.kind === 'cowrie') {
           runCowries++; save.cowries++;
-          score += 100 * (jollofTimer > 0 ? 2 : 1);
+          addScore(100 * (jollofTimer > 0 ? 2 : 1));
           burst(c.x, c.y, '#fff4e0', 12, 3.5);
-          floatText(c.x, c.y - 10, '+1 cowrie', '#fff4e0');
+          floatText(c.x, c.y - 10, '+1 Cowrie', '#fff4e0');
           playSfx('coin', 0.55);
           buzz(12);
         } else if (c.kind === 'pepper') {
-          power = pepperMax();
+          power = pepperRunMax();
           burst(c.x, c.y, '#e5383b', 18, 4.5);
           floatText(c.x, c.y - 10, 'Pepper power!', '#ff6b5c');
           sizzle(1.2, 0.5);
@@ -1722,9 +1865,10 @@
           playSfx('p3', 0.55);
           buzz(15);
         } else if (c.kind === 'shield') {
-          shieldHits = 1;
+          const cap = maxShields();
+          shieldHits = Math.min(cap, shieldHits + 1);
           burst(c.x, c.y, '#2ec4b6', 16, 4);
-          floatText(c.x, c.y - 10, 'Enamel Shield!', '#9bf6ec');
+          floatText(c.x, c.y - 10, shieldHits > 1 ? `Enamel Shield x${shieldHits}!` : 'Enamel Shield!', '#9bf6ec');
           playSfx('warp1', 0.6);
           buzz(15);
         } else if (c.kind === 'magnet') {
@@ -1735,7 +1879,7 @@
           buzz(15);
         } else if (c.kind === 'jollof') {
           jollofTimer = partyMax();
-          comboTimer = Math.max(comboTimer, 200);
+          comboTimer = Math.max(comboTimer, comboDuration());
           burst(c.x, c.y, '#ff6a1a', 18, 4.5);
           floatText(c.x, c.y - 10, 'Party Jollof 2x!', '#ff9f43');
           playSfx('p1', 0.55);
@@ -1764,10 +1908,15 @@
     }
   }
 
+  function canOfferRevive() {
+    return revivesUsed < 3 && save.cowries >= reviveCost();
+  }
+
   function die(cause) {
     deathCause = cause;
     mode = 'dying';
-    dyingT = 50;
+    const offerRevive = canOfferRevive();
+    dyingT = offerRevive ? 34 : 50;
     drag = null;
     shake = reducedMotion ? 0 : 14 * U;
     flash = 0.8;
@@ -1776,9 +1925,11 @@
     playSfx('hit', 0.65);
     sizzle(1.4, 0.45);
     buzz([40, 30, 80]);
-    // Register score immediately during the ~0.83s death animation so Global Rank is ready by Game Over
-    dieSubmitted = true;
-    submitScore(score, zoneNumber);
+    // Register score immediately only when no Save Me revive will be offered
+    if (!offerRevive) {
+      dieSubmitted = true;
+      submitScore(score, zoneNumber);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1822,7 +1973,7 @@
       }
     }
 
-    const inRun = mode === 'play' || mode === 'dying' || mode === 'paused' || mode === 'over';
+    const inRun = mode === 'play' || mode === 'dying' || mode === 'paused' || mode === 'revive' || mode === 'over';
     if (inRun) {
       for (const c of pickups) {
         const bob = Math.sin(c.ph) * 3 * U;
@@ -1839,7 +1990,7 @@
         }
       }
       for (const o of obstacles) drawObstacle(o);
-      if (mode !== 'dying' && mode !== 'over') drawPlayer();
+      if (mode !== 'dying' && mode !== 'revive' && mode !== 'over') drawPlayer();
     }
 
     for (const q of particles) {
@@ -2330,6 +2481,7 @@
     if (invulnTimer > 0 && Math.floor(invulnTimer / 4) % 2) ctx.globalAlpha = 0.45;
 
     if (shieldHits > 0) {
+      const bR = (skin.thin ? 31 : skin.grill ? 36 : 34) * U;
       if (skin.id === 'dodo' && svgReady('shielded')) {
         const sz = 80 * U;
         ctx.save();
@@ -2339,10 +2491,35 @@
         ctx.restore();
       } else {
         // Fitted shield bubble sized snugly to the equipped plantain shape
-        const bR = (skin.thin ? 31 : skin.grill ? 36 : 34) * U;
         drawShieldBack(p.x, p.y, bR);
         blit(sprites['dodo_' + skin.id], p.x, p.y, p.tilt);
         drawShieldFront(p.x, p.y, bR);
+      }
+      // Extra concentric glowing rings + charge pips for Multi-Shield (e.g. Roasted Boli / Shield Bay)
+      if (shieldHits > 1) {
+        ctx.save();
+        for (let layer = 1; layer < shieldHits; layer++) {
+          ctx.strokeStyle = layer === 1 ? 'rgba(100,255,218,0.68)' : 'rgba(255,194,61,0.72)';
+          ctx.lineWidth = 1.9 * U;
+          ctx.setLineDash([8 * U, 5 * U]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, bR + layer * 5.5 * U, timeAlive * 0.03 * (layer % 2 ? 1 : -1), timeAlive * 0.03 * (layer % 2 ? 1 : -1) + Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        const gap = 9 * U;
+        const startX = p.x - ((shieldHits - 1) * gap) / 2;
+        const pipY = p.y + bR + 8 * U;
+        for (let k = 0; k < shieldHits; k++) {
+          ctx.fillStyle = '#64ffda';
+          ctx.strokeStyle = '#083b36';
+          ctx.lineWidth = 1.2 * U;
+          ctx.beginPath();
+          ctx.arc(startX + k * gap, pipY, 3.2 * U, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     } else if (skin.id === 'dodo' && svgReady('dodo')) {
       const sz = 68 * U;
@@ -2363,7 +2540,10 @@
   const hud = document.getElementById('hud');
   const elScore = document.getElementById('score');
   const elCombo = document.getElementById('combo');
+  const elCubes = document.getElementById('cubes');
   const elCow = document.getElementById('cowries');
+  const reviveFillEl = document.getElementById('reviveFill');
+  const reviveCountEl = document.getElementById('reviveCount');
   const powerBar = document.getElementById('powerBar');
   const powerFill = document.getElementById('powerFill');
   const last = {};
@@ -2374,16 +2554,17 @@
     const tags = [];
     if (combo > 1) tags.push(`Combo x${combo}`);
     if (jollofTimer > 0) tags.push('2x Jollof');
-    if (shieldHits > 0) tags.push('Shield');
+    if (shieldHits > 0) tags.push(shieldHits > 1 ? `Shield x${shieldHits}` : 'Shield');
     if (emuTimer > 0) tags.push('Slow-Mo');
     if (magnetTimer > 0) tags.push('Magnet');
     setText(elCombo, 'c', tags.join(' · '));
+    setText(elCubes, 'cb', save.cubes.toLocaleString());
     setText(elCow, 'w', String(save.cowries));
     const on = power > 0 || nitroTimer > 0;
     if (last.p !== on) { last.p = on; powerBar.classList.toggle('hidden', !on); }
     if (on) {
       powerFill.style.background = nitroTimer > 0 ? '#00d4ff' : 'var(--red)';
-      powerFill.style.width = ((nitroTimer > 0 ? nitroTimer / 270 : power / pepperMax()) * 100) + '%';
+      powerFill.style.width = ((nitroTimer > 0 ? nitroTimer / 270 : power / pepperRunMax()) * 100) + '%';
     }
   }
 
@@ -2415,6 +2596,7 @@
     kitchen: document.getElementById('kitchenScreen'),
     board: document.getElementById('boardScreen'),
     pause: document.getElementById('pauseScreen'),
+    revive: document.getElementById('reviveScreen'),
     over: document.getElementById('overScreen')
   };
   function show(name) {
@@ -2452,6 +2634,54 @@
     }
   }
 
+  function openRevive() {
+    mode = 'revive';
+    reviveTimer = REVIVE_FRAMES;
+    const cost = reviveCost();
+    document.getElementById('reviveMeta').textContent = `Zone ${zoneNumber} · ${score.toLocaleString()} pts`;
+    document.getElementById('reviveCause').textContent = CAUSES[deathCause];
+    document.getElementById('reviveCostNum').textContent = String(cost);
+    document.getElementById('reviveWallet').textContent = `You have ${save.cowries} ${save.cowries === 1 ? 'Cowrie' : 'Cowries'}`;
+    reviveFillEl.style.width = '100%';
+    last.rv = '';
+    setText(reviveCountEl, 'rv', '5s');
+    hud.classList.add('hidden');
+    powerBar.classList.add('hidden');
+    show('revive');
+  }
+
+  function doRevive() {
+    if (mode !== 'revive') return;
+    const cost = reviveCost();
+    if (save.cowries < cost) { declineRevive(); return; }
+    save.cowries -= cost;
+    revivesUsed++;
+    persist();
+    syncProfile();
+    obstacles = [];
+    player.x = W / 2;
+    player.y = H * 0.72;
+    player.vx = 0;
+    player.tilt = 0;
+    invulnTimer = 150; // 2.5s safe grace window after revive
+    flash = 0.75;
+    burst(player.x, player.y, '#2ec4b6', 30, 6.5);
+    burst(player.x, player.y, '#ffc23d', 20, 5);
+    floatText(player.x, player.y - 34 * U, 'SAVED! Keep flying!', '#7ef0d0');
+    playSfx('p4', 0.65);
+    buzz([20, 25, 40]);
+    mode = 'play';
+    show(null);
+    hud.classList.remove('hidden');
+    lastT = performance.now();
+    if (save.sound) unlockAudio(true);
+  }
+
+  function declineRevive() {
+    if (mode !== 'revive') return;
+    gameOver();
+  }
+
   function gameOver() {
     mode = 'over';
     save.runs++;
@@ -2462,12 +2692,16 @@
     document.getElementById('overCause').textContent = CAUSES[deathCause];
     document.getElementById('overScore').textContent = score.toLocaleString();
     document.getElementById('overBest').textContent = save.best.toLocaleString();
+    document.getElementById('overCubes').textContent = '+' + runCubes.toLocaleString();
     document.getElementById('overCowries').textContent = '+' + runCowries;
     document.getElementById('newBest').classList.toggle('hidden', !(isBest && save.runs > 1));
     hud.classList.add('hidden');
     powerBar.classList.add('hidden');
     show('over');
-    if (!dieSubmitted) submitScore(score, zoneNumber);
+    if (!dieSubmitted) {
+      dieSubmitted = true;
+      submitScore(score, zoneNumber);
+    }
     updateOverRankUI();
     syncProfile();
   }
@@ -2630,9 +2864,12 @@
           username: name,
           pin,
           best: save.best,
+          cubes: save.cubes,
           cowries: save.cowries,
           unlocked: save.unlocked,
           skin: save.skin,
+          attachments: save.attachments,
+          loadout: save.loadout,
           pepperLvl: save.pepperLvl || 0,
           emuLvl: save.emuLvl || 0,
           partyLvl: save.partyLvl || 0,
@@ -2655,11 +2892,21 @@
       // Restore cloud progress if local save is empty or behind
       let changed = false;
       if ((prof.best || 0) > save.best) { save.best = prof.best; changed = true; }
+      if (save.runs === 0 && (prof.cubes || 0) > save.cubes) { save.cubes = prof.cubes; changed = true; }
       if (save.runs === 0 && (prof.cowries || 0) > save.cowries) { save.cowries = prof.cowries; changed = true; }
       if (Array.isArray(prof.unlocked)) {
         for (const id of prof.unlocked) {
           if (!save.unlocked.includes(id)) { save.unlocked.push(id); changed = true; }
         }
+      }
+      if (Array.isArray(prof.attachments)) {
+        for (const id of prof.attachments) {
+          if (!save.attachments.includes(id)) { save.attachments.push(id); changed = true; }
+        }
+      }
+      if (save.runs === 0 && Array.isArray(prof.loadout) && prof.loadout.length) {
+        save.loadout = prof.loadout.filter((id) => save.attachments.includes(id)).slice(0, 2);
+        changed = true;
       }
       if (save.runs === 0 && prof.skin && save.unlocked.includes(prof.skin)) {
         save.skin = prof.skin;
@@ -3039,29 +3286,38 @@
     }
   }
 
-  // Kitchen (Arcade Showcase Shop + Tabs)
+  // Kitchen (Arcade Showcase Shop + Race-the-Sun Loadout + Power-Up Upgrades)
   const upgradeBox = document.getElementById('upgradeBox');
+  const loadoutSlotsEl = document.getElementById('loadoutSlots');
+  const loadoutListEl = document.getElementById('loadoutList');
   const skinGrid = document.getElementById('skinGrid');
   const stageCanvas = document.getElementById('stageCanvas');
   const stageTag = document.getElementById('stageTag');
   const stageName = document.getElementById('stageName');
   const stageDesc = document.getElementById('stageDesc');
+  const stagePerk = document.getElementById('stagePerk');
   const stageActionBtn = document.getElementById('stageActionBtn');
   const tabSkins = document.getElementById('tabSkins');
+  const tabLoadout = document.getElementById('tabLoadout');
   const tabUpgrades = document.getElementById('tabUpgrades');
   const skinsPane = document.getElementById('skinsPane');
+  const loadoutPane = document.getElementById('loadoutPane');
   const upgradesPane = document.getElementById('upgradesPane');
 
   let previewIdx = 0;
 
   function setShopTab(tab) {
-    const isSkins = tab === 'skins';
-    tabSkins.classList.toggle('active', isSkins);
-    tabSkins.setAttribute('aria-selected', String(isSkins));
-    tabUpgrades.classList.toggle('active', !isSkins);
-    tabUpgrades.setAttribute('aria-selected', String(!isSkins));
-    skinsPane.classList.toggle('hidden', !isSkins);
-    upgradesPane.classList.toggle('hidden', isSkins);
+    const map = [
+      ['skins', tabSkins, skinsPane],
+      ['loadout', tabLoadout, loadoutPane],
+      ['upgrades', tabUpgrades, upgradesPane]
+    ];
+    for (const [k, btn, pane] of map) {
+      const on = tab === k;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', String(on));
+      pane.classList.toggle('hidden', !on);
+    }
   }
 
   function drawStagePreview(now) {
@@ -3101,9 +3357,12 @@
     const s = SKINS[previewIdx] || SKINS[0];
     const owned = save.unlocked.includes(s.id);
     const equipped = save.skin === s.id;
+    const cur = s.currency || 'cubes';
+    const bal = walletOf(cur);
     stageTag.textContent = s.tag || 'Plantain';
     stageName.textContent = s.name;
     stageDesc.textContent = s.desc;
+    stagePerk.innerHTML = `<span>${s.perkLabel}</span><span class="slot-pill">${s.slots || 1} ${(s.slots || 1) === 1 ? 'Slot' : 'Slots'}</span>`;
     stageCanvas.classList.toggle('locked', !owned);
 
     stageActionBtn.className = 'btn stage-action';
@@ -3113,14 +3372,97 @@
     } else if (owned) {
       stageActionBtn.classList.add('is-equip');
       stageActionBtn.textContent = `Equip ${s.name}`;
-    } else if (save.cowries >= s.cost) {
+    } else if (bal >= s.cost) {
       stageActionBtn.classList.add('is-unlock');
-      stageActionBtn.textContent = `Unlock · ${s.cost} cowries`;
+      stageActionBtn.textContent = `Unlock · ${fmtPrice(s.cost, cur)}`;
     } else {
       stageActionBtn.classList.add('is-unlock', 'cant-afford');
-      stageActionBtn.textContent = `Unlock · ${s.cost} cowries (Need ${s.cost - save.cowries})`;
+      stageActionBtn.textContent = `Unlock · ${fmtPrice(s.cost, cur)} (Need ${(s.cost - bal).toLocaleString()})`;
     }
     drawStagePreview(performance.now());
+  }
+
+  function renderLoadout() {
+    const ship = currentSkin();
+    const slotCap = ship.slots || 1;
+    const equippedIds = activeLoadout();
+
+    // Header showing equipped Plantain Ship, its built-in perk, and snapped attachments
+    const slotChips = Array.from({ length: slotCap }, (_, i) => {
+      const aid = equippedIds[i];
+      const att = aid ? ATTACHMENTS.find((a) => a.id === aid) : null;
+      return `<div class="slot-chip${att ? ' filled' : ''}">${att ? `${att.glyph} ${att.name}` : `Slot ${i + 1} · Empty`}</div>`;
+    }).join('');
+    loadoutSlotsEl.innerHTML = `
+      <div class="loadout-head">
+        <span class="loadout-ship-name">${ship.name}</span>
+        <span class="loadout-slot-count">${equippedIds.length}/${slotCap} ${slotCap === 1 ? 'Slot' : 'Slots'}</span>
+      </div>
+      <div class="loadout-ship-perk">Ship Perk: ${ship.perkLabel}</div>
+      <div class="slot-chips">${slotChips}</div>
+    `;
+
+    loadoutListEl.innerHTML = '';
+    for (const att of ATTACHMENTS) {
+      const owned = save.attachments.includes(att.id);
+      const equipped = equippedIds.includes(att.id);
+      const bal = walletOf(att.currency);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'upgrade-card'
+        + (equipped ? ' is-equipped' : owned ? ' is-owned' : bal < att.cost ? ' cant-afford' : '');
+
+      const glyph = document.createElement('div');
+      glyph.className = 'attach-glyph';
+      glyph.textContent = att.glyph;
+
+      const body = document.createElement('div');
+      body.className = 'upgrade-body';
+      body.innerHTML = `
+        <div class="upgrade-title">${att.name}</div>
+        <div class="upgrade-sub">${att.desc}</div>
+      `;
+
+      const costEl = document.createElement('div');
+      costEl.className = 'upgrade-cost' + (!owned && att.currency === 'cowries' ? ' cowrie-cost' : '');
+      costEl.textContent = equipped ? 'Equipped ✓' : owned ? 'Equip' : fmtPrice(att.cost, att.currency);
+
+      card.append(glyph, body, costEl);
+      card.addEventListener('click', () => {
+        if (owned) {
+          let curList = activeLoadout();
+          if (equipped) {
+            curList = curList.filter((id) => id !== att.id);
+            tone(420, 'sine', 0.06, 0.04);
+          } else {
+            if (curList.length >= slotCap) curList.shift();
+            curList.push(att.id);
+            tone(660, 'triangle', 0.09, 0.05);
+          }
+          save.loadout = curList;
+          persist();
+          syncProfile();
+          renderKitchen();
+        } else if (bal >= att.cost) {
+          spendCurrency(att.currency, att.cost);
+          save.attachments.push(att.id);
+          const curList = activeLoadout();
+          if (curList.length >= slotCap) curList.shift();
+          curList.push(att.id);
+          save.loadout = curList;
+          persist();
+          syncProfile();
+          renderKitchen();
+          tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
+          buzz(20);
+        } else {
+          card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+          tone(160, 'sawtooth', 0.12, 0.05);
+          buzz(30);
+        }
+      });
+      loadoutListEl.appendChild(card);
+    }
   }
 
   function renderUpgrades() {
@@ -3161,7 +3503,7 @@
       const nextCost = maxed ? 0 : u.costs[lvl];
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'upgrade-card' + (maxed ? ' maxed' : save.cowries < nextCost ? ' cant-afford' : '');
+      card.className = 'upgrade-card' + (maxed ? ' maxed' : save.cubes < nextCost ? ' cant-afford' : '');
 
       let iconEl;
       if (u.iconSvg) {
@@ -3191,13 +3533,13 @@
 
       const costEl = document.createElement('div');
       costEl.className = 'upgrade-cost';
-      costEl.textContent = maxed ? 'Maxed' : `${nextCost} cowries`;
+      costEl.textContent = maxed ? 'Maxed' : `${nextCost.toLocaleString()} Cubes`;
 
       card.append(iconEl, body, costEl);
       card.addEventListener('click', () => {
         if (maxed) return;
-        if (save.cowries >= nextCost) {
-          save.cowries -= nextCost;
+        if (save.cubes >= nextCost) {
+          save.cubes -= nextCost;
           save[u.key] = lvl + 1;
           persist();
           syncProfile();
@@ -3215,7 +3557,9 @@
   }
 
   function renderKitchen() {
-    document.getElementById('kitchenCowries').textContent = save.cowries;
+    document.getElementById('kitchenCubes').textContent = save.cubes.toLocaleString();
+    document.getElementById('kitchenCowries').textContent = String(save.cowries);
+    renderLoadout();
     renderUpgrades();
 
     skinGrid.innerHTML = '';
@@ -3223,18 +3567,20 @@
       const owned = save.unlocked.includes(s.id);
       const equipped = save.skin === s.id;
       const isPrev = idx === previewIdx;
+      const cur = s.currency || 'cubes';
+      const bal = walletOf(cur);
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'skin-card'
         + (isPrev ? ' previewing' : '')
         + (equipped ? ' equipped' : '')
         + (owned ? '' : ' locked')
-        + (!owned && save.cowries < s.cost ? ' cant-afford' : '');
+        + (!owned && bal < s.cost ? ' cant-afford' : '');
       const cnv = document.createElement('canvas');
       cnv.width = cnv.height = 112;
       paintPreview(cnv, 'dodo', s);
       card.appendChild(cnv);
-      const badge = equipped ? 'Equipped' : owned ? 'Owned' : `${s.cost}`;
+      const badge = equipped ? 'Equipped' : owned ? 'Owned' : (cur === 'cowries' ? `🐚${s.cost}` : `${s.cost}`);
       card.insertAdjacentHTML('beforeend', `<span class="skin-badge">${badge}</span>`);
       card.addEventListener('click', () => {
         previewIdx = idx;
@@ -3251,12 +3597,13 @@
   stageActionBtn.addEventListener('click', () => {
     const s = SKINS[previewIdx] || SKINS[0];
     const owned = save.unlocked.includes(s.id);
+    const cur = s.currency || 'cubes';
     if (save.skin === s.id) return;
     if (owned) {
       save.skin = s.id;
       tone(620, 'sine', 0.08, 0.05);
-    } else if (save.cowries >= s.cost) {
-      save.cowries -= s.cost;
+    } else if (walletOf(cur) >= s.cost) {
+      spendCurrency(cur, s.cost);
       save.unlocked.push(s.id);
       save.skin = s.id;
       tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
@@ -3285,6 +3632,7 @@
     skinGrid.children[previewIdx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   });
   tabSkins.addEventListener('click', () => { setShopTab('skins'); tone(520, 'sine', 0.05, 0.04); });
+  tabLoadout.addEventListener('click', () => { setShopTab('loadout'); tone(520, 'sine', 0.05, 0.04); });
   tabUpgrades.addEventListener('click', () => { setShopTab('upgrades'); tone(520, 'sine', 0.05, 0.04); });
 
   function openKitchen() {
@@ -3312,6 +3660,8 @@
   on('pauseBtn', togglePause);
   on('resumeBtn', togglePause);
   on('quitBtn', toTitle);
+  on('reviveBtn', doRevive);
+  on('reviveSkipBtn', declineRevive);
   document.getElementById('soundToggle').addEventListener('change', (e) => {
     save.sound = e.target.checked;
     persist();
@@ -3391,6 +3741,7 @@
   resize();
   player = newPlayer();
   document.querySelectorAll('canvas[data-sprite="cowrie"]').forEach((c) => paintPreview(c, 'cowrie'));
+  document.querySelectorAll('canvas[data-sprite="bite"]').forEach((c) => paintPreview(c, 'bite'));
   toTitle();
   // fonts load after first paint; redraw canvases that use them
   if (document.fonts) document.fonts.ready.then(() => paintPreview(document.getElementById('titleArt'), 'dodo', currentSkin()));
@@ -3400,6 +3751,12 @@
   window.__dodo = {
     get mode() { return mode; },
     get score() { return score; },
+    get cubes() { return save.cubes; },
+    get cowries() { return save.cowries; },
+    get shields() { return shieldHits; },
+    get maxShields() { return maxShields(); },
+    get skin() { return save.skin; },
+    get loadout() { return activeLoadout(); },
     get bgm() {
       return {
         waveIdx: bgmWaveIdx,
@@ -3411,6 +3768,10 @@
     },
     startRun,
     die,
-    advanceBgmWave
+    doRevive,
+    declineRevive,
+    advanceBgmWave,
+    _grant(cubes, cowries) { save.cubes += cubes; save.cowries += cowries; persist(); },
+    _giveShield() { shieldHits = Math.min(maxShields(), shieldHits + 1); }
   };
 })();
