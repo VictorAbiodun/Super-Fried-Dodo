@@ -166,6 +166,13 @@
         <div><span>Cowries</span><strong id="overCowries">+0</strong></div>
       </div>
       <p class="new-best hidden" id="newBest">New best score</p>
+      <div class="over-rank hidden" id="overRankBox">
+        <div class="over-rank-status" id="overRankStatus"></div>
+        <form class="over-claim hidden" id="overClaimForm" autocomplete="off">
+          <input id="overNameInput" class="name-input over-name-input" type="text" maxlength="16" placeholder="Name to post score" />
+          <button type="submit" class="btn btn-primary over-claim-btn" id="overClaimBtn">Post</button>
+        </form>
+      </div>
       <div class="actions">
         <button class="btn btn-primary" id="retryBtn">Start another run</button>
         <div class="actions-row">
@@ -178,13 +185,26 @@
 
   <!-- Leaderboard -->
   <section class="screen hidden" id="boardScreen">
-    <div class="panel panel-wide">
-      <h2 class="screen-title">Leaderboard</h2>
-      <p class="lede" id="boardNote">Top fried plantain flyers.</p>
+    <div class="panel board-panel">
+      <header class="shop-top board-top">
+        <button class="icon-btn" id="boardBackBtn" aria-label="Back to title">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="board-head-center">
+          <h2 class="shop-heading">Leaderboard</h2>
+          <p class="board-meta" id="boardNote">Top 20 global flyers</p>
+        </div>
+        <button class="icon-btn" id="boardRefreshBtn" aria-label="Refresh leaderboard">
+          <svg viewBox="0 0 24 24" width="19" height="19"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+
+      <div class="board-podium" id="boardPodium"></div>
       <div class="board-list" id="boardList"></div>
-      <div class="actions">
+      <div class="board-you hidden" id="boardYouCard"></div>
+
+      <div class="board-footer">
         <button class="btn btn-primary" id="boardStartBtn">Start a run</button>
-        <button class="btn btn-secondary" id="boardBackBtn">Back to title</button>
       </div>
     </div>
   </section>

@@ -1,5 +1,5 @@
 // Super Dodo service worker: cache the game so it opens offline once installed.
-const CACHE = 'super-dodo-v5';
+const CACHE = 'super-dodo-v6';
 const CORE = ['/', '/index.html', '/style.css', '/game.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 

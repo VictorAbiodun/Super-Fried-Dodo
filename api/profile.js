@@ -3,6 +3,7 @@ import { put, list } from '@vercel/blob';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 const PROFILES_PATH = 'profiles.json';
+const BOARD_SNAP_PREFIX = 'leaderboard/v-';
 const BOARD_PATH = 'leaderboard.json';
 
 async function readJsonBlob(path, fallback) {
@@ -12,6 +13,22 @@ async function readJsonBlob(path, fallback) {
   const res = await fetch(`${blobs[0].url}?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) return fallback;
   return await res.json();
+}
+
+async function readLatestBoard() {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return [];
+  const { blobs } = await list({ prefix: BOARD_SNAP_PREFIX, limit: 5 });
+  const snaps = blobs.sort((a, b) => (new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime()) || a.pathname.localeCompare(b.pathname));
+  let target = snaps[0];
+  if (!target) {
+    const { blobs: legacy } = await list({ prefix: BOARD_PATH, limit: 1 });
+    target = legacy.find((b) => b.pathname === BOARD_PATH);
+  }
+  if (!target) return [];
+  const res = await fetch(`${target.url}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 }
 
 async function writeProfiles(map) {
@@ -63,7 +80,7 @@ export default async function handler(req, res) {
       }
 
       // Legacy leaderboard-only account (no PIN set yet): require at least a 4-char PIN to claim it
-      const board = await readJsonBlob(BOARD_PATH, []);
+      const board = await readLatestBoard();
       const row = Array.isArray(board) ? board.find((e) => e.username.toLowerCase() === key) : null;
       if (row) {
         if (pin.length < 4) {

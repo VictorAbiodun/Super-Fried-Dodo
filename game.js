@@ -404,12 +404,28 @@
     suya1: 'Suya 1.svg',
     suya2: 'Suya 2.svg'
   };
+  const skinThumbCache = {};
+  const thumbCnv = document.createElement('canvas');
+  thumbCnv.width = thumbCnv.height = 96;
+
+  function getSkinThumb(skinId) {
+    const skin = SKINS.find((s) => s.id === skinId) || SKINS[0];
+    if (skinThumbCache[skin.id]) return skinThumbCache[skin.id];
+    paintPreview(thumbCnv, 'dodo', skin);
+    const url = thumbCnv.toDataURL('image/png');
+    skinThumbCache[skin.id] = url;
+    return url;
+  }
+
   const svgImgs = {};
   for (const [key, file] of Object.entries(SVG_FILES)) {
     const img = new Image();
     img.src = '/' + encodeURIComponent(file);
     img.onload = () => {
-      if (key === 'dodo' && mode === 'title') paintPreview(document.getElementById('titleArt'), 'dodo', currentSkin());
+      if (key === 'dodo') {
+        delete skinThumbCache.dodo;
+        if (mode === 'title') paintPreview(document.getElementById('titleArt'), 'dodo', currentSkin());
+      }
     };
     svgImgs[key] = img;
   }
@@ -527,7 +543,9 @@
   const sfxBufs = {};
   let sfxFetching = false;
   let actx = null, noiseBuf = null;
+  let masterComp = null, sfxMasterGain = null;
   let bgmSceneFilter = null, bgmMasterGain = null;
+  const SFX_MIX_GAIN = 0.34; // Keeps SFX crisp underneath the louder BGM mix
   let audioNeedsVerify = false, audioDeadlocked = false;
   let audioWatchdogT = 0;
 
@@ -645,6 +663,18 @@
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
+      masterComp = actx.createDynamicsCompressor();
+      masterComp.threshold.value = -8;
+      masterComp.knee.value = 12;
+      masterComp.ratio.value = 4;
+      masterComp.attack.value = 0.005;
+      masterComp.release.value = 0.15;
+      masterComp.connect(actx.destination);
+
+      sfxMasterGain = actx.createGain();
+      sfxMasterGain.gain.value = SFX_MIX_GAIN;
+      sfxMasterGain.connect(masterComp);
+
       bgmSceneFilter = actx.createBiquadFilter();
       bgmSceneFilter.type = 'lowpass';
       bgmSceneFilter.frequency.value = 20000;
@@ -652,7 +682,7 @@
 
       bgmMasterGain = actx.createGain();
       bgmMasterGain.gain.value = 0;
-      bgmSceneFilter.connect(bgmMasterGain).connect(actx.destination);
+      bgmSceneFilter.connect(bgmMasterGain).connect(masterComp);
       bgmCurMaster = -1;
       bgmCurFilter = -1;
 
@@ -683,6 +713,8 @@
     if (actx) {
       const old = actx;
       actx = null;
+      masterComp = null;
+      sfxMasterGain = null;
       bgmSceneFilter = null;
       bgmMasterGain = null;
       try { old.onstatechange = null; old.close().catch(() => {}); } catch {}
@@ -792,7 +824,7 @@
           gn.gain.setValueAtTime(Math.max(0.0001, vol), t + Math.max(0, maxDur - 0.25));
           gn.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
         }
-        src.connect(gn).connect(a.destination);
+        src.connect(gn).connect(sfxMasterGain || a.destination);
         src.start(t);
         if (maxDur > 0) src.stop(t + maxDur + 0.02);
         return true;
@@ -813,9 +845,9 @@
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
-    gn.gain.setValueAtTime(Math.max(0.0001, vol), t);
+    gn.gain.setValueAtTime(Math.max(0.0001, vol * 0.75), t);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(gn).connect(a.destination);
+    o.connect(gn).connect(sfxMasterGain || a.destination);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -828,7 +860,7 @@
     f.frequency.value = 2500;
     gn.gain.setValueAtTime(0.12, t);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(gn).connect(a.destination);
+    src.connect(f).connect(gn).connect(sfxMasterGain || a.destination);
     src.start(t);
     src.stop(t + dur);
   }
@@ -1044,14 +1076,14 @@
       targetFreq = 1200;
     } else if (mode === 'play' && inSecret) {
       // Subtle cosmic low-pass inside Secret Presidential Realm instead of frantic song jumping
-      targetGain = 0.36;
+      targetGain = 0.74;
       targetFreq = 2400;
       targetQ = 1.5;
     } else if (mode === 'play') {
-      targetGain = 0.40;
+      targetGain = 0.82;
       targetFreq = 20000;
     } else {
-      targetGain = 0.14;
+      targetGain = 0.36;
       targetFreq = 4200;
     }
 
@@ -1123,7 +1155,7 @@
     spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
     power = 0; emuTimer = 0; shieldHits = 0; magnetTimer = 0; jollofTimer = 0; nitroTimer = 0; invulnTimer = 0;
     inSecret = false; secretTimer = 0; secretZoneIdx = 0; secretStepT = 0; drunkPopup = null;
-    shake = 0; flash = 0; timeAlive = 0;
+    shake = 0; flash = 0; timeAlive = 0; dieSubmitted = false; justPostedName = '';
     speed = baseSpeed();
     mode = 'play';
     show(null);
@@ -1744,6 +1776,9 @@
     playSfx('hit', 0.65);
     sizzle(1.4, 0.45);
     buzz([40, 30, 80]);
+    // Register score immediately during the ~0.83s death animation so Global Rank is ready by Game Over
+    dieSubmitted = true;
+    submitScore(score, zoneNumber);
   }
 
   // ---------------------------------------------------------------------------
@@ -2432,13 +2467,34 @@
     hud.classList.add('hidden');
     powerBar.classList.add('hidden');
     show('over');
-    submitScore(score);
+    if (!dieSubmitted) submitScore(score, zoneNumber);
+    updateOverRankUI();
     syncProfile();
   }
 
-  // Leaderboard, Username & PIN-Protected Cloud Account Sync
+  // Leaderboard, Username & PIN-Protected Cloud Account Sync (100% hosted on Vercel, zero localStorage board cache)
   const usernameInput = document.getElementById('usernameInput');
   const pinInput = document.getElementById('pinInput');
+  const overRankBox = document.getElementById('overRankBox');
+  const overRankStatus = document.getElementById('overRankStatus');
+  const overClaimForm = document.getElementById('overClaimForm');
+  const overNameInput = document.getElementById('overNameInput');
+  const boardPodium = document.getElementById('boardPodium');
+  const boardList = document.getElementById('boardList');
+  const boardNote = document.getElementById('boardNote');
+  const boardYouCard = document.getElementById('boardYouCard');
+  const boardRefreshBtn = document.getElementById('boardRefreshBtn');
+
+  let dieSubmitted = false;
+  let pendingBoardSubmit = null;
+  let lastBoardPayload = null;
+  let lastBoardFetchedAt = 0;
+  let lastSubmitState = 'idle'; // idle | syncing | done | error | need-name
+  let lastSubmitScore = 0;
+  let lastSubmitZone = 1;
+  let justPostedName = '';
+  let boardReqSeq = 0;
+
   usernameInput.value = save.username || '';
   pinInput.value = save.pin || '';
   let restoreTimer = 0;
@@ -2458,6 +2514,109 @@
     persist();
     queueRestore();
   });
+
+  overClaimForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const clean = overNameInput.value.trim().slice(0, 16);
+    if (!clean) { overNameInput.focus(); return; }
+    save.username = clean;
+    usernameInput.value = clean;
+    persist();
+    submitScore(Math.max(lastSubmitScore, save.best), lastSubmitZone);
+    syncProfile();
+  });
+
+  async function fetchJson(url, opts = {}, timeoutMs = 7000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...opts, signal: ctrl.signal, cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, data };
+    } catch {
+      return { ok: false, status: 0, data: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function formatAgo(ts) {
+    if (!ts) return '';
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diff < 60) return 'Just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return `${Math.floor(diff / 86400)}d ago`;
+  }
+
+  function updateOverRankUI() {
+    if (score <= 0 && lastSubmitScore <= 0) {
+      overRankBox.classList.add('hidden');
+      return;
+    }
+    overRankBox.classList.remove('hidden');
+    overClaimForm.classList.add('hidden');
+    overRankStatus.className = 'over-rank-status';
+
+    if (lastSubmitState === 'need-name') {
+      overRankStatus.textContent = 'Set a player name to post this score globally';
+      overClaimForm.classList.remove('hidden');
+      overNameInput.value = save.username || '';
+      return;
+    }
+    if (lastSubmitState === 'syncing') {
+      overRankStatus.classList.add('is-syncing');
+      overRankStatus.innerHTML = '<span class="rank-dot"></span><span>Registering score on leaderboard...</span>';
+      return;
+    }
+    if (lastSubmitState === 'error') {
+      overRankStatus.classList.add('is-error');
+      overRankStatus.innerHTML = '<span>Could not register score</span>';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'rank-retry-btn';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', () => submitScore(lastSubmitScore, lastSubmitZone));
+      overRankStatus.appendChild(retry);
+      return;
+    }
+    if (lastSubmitState === 'done' && lastBoardPayload && lastBoardPayload.me && lastBoardPayload.me.rank) {
+      const me = lastBoardPayload.me;
+      const total = lastBoardPayload.totalPlayers || lastBoardPayload.entries.length;
+      const frag = document.createDocumentFragment();
+      const label = document.createElement('span');
+      label.textContent = me.rank === 1
+        ? `Global #1 of ${total}`
+        : `Global #${me.rank} of ${total}`;
+      frag.appendChild(label);
+
+      if (me.rank === 1) {
+        const pill = document.createElement('span');
+        pill.className = 'rank-pill';
+        pill.textContent = me.improved ? 'New #1 Crown!' : 'Top Flyer';
+        frag.appendChild(pill);
+      } else if (me.rankDelta > 0) {
+        const pill = document.createElement('span');
+        pill.className = 'rank-pill up';
+        pill.textContent = `▲ +${me.rankDelta}`;
+        frag.appendChild(pill);
+      } else if (me.improved) {
+        const pill = document.createElement('span');
+        pill.className = 'rank-pill up';
+        pill.textContent = me.isNewEntry ? 'Ranked!' : 'New PB!';
+        frag.appendChild(pill);
+      } else if (me.above) {
+        const gap = document.createElement('span');
+        gap.className = 'rank-pill';
+        gap.textContent = `${me.above.gap.toLocaleString()} pts to #${me.above.rank}`;
+        frag.appendChild(gap);
+      }
+      overRankStatus.textContent = '';
+      overRankStatus.appendChild(frag);
+      return;
+    }
+    overRankBox.classList.add('hidden');
+  }
 
   async function syncProfile() {
     const name = (save.username || '').trim();
@@ -2518,62 +2677,366 @@
     } catch {}
   }
 
-  async function submitScore(runScore) {
+  function submitScore(runScore, runZone = 1) {
+    const cleanScore = Math.floor(Number(runScore) || 0);
+    const cleanZone = Math.max(1, Math.floor(Number(runZone) || 1));
+    lastSubmitScore = cleanScore;
+    lastSubmitZone = cleanZone;
     const name = (save.username || '').trim();
-    if (!name || runScore <= 0) return;
-    try {
-      await fetch('/api/leaderboard', {
+    if (cleanScore <= 0) {
+      lastSubmitState = 'idle';
+      updateOverRankUI();
+      return Promise.resolve(null);
+    }
+    if (!name) {
+      lastSubmitState = 'need-name';
+      updateOverRankUI();
+      return Promise.resolve(null);
+    }
+
+    lastSubmitState = 'syncing';
+    updateOverRankUI();
+
+    const payload = JSON.stringify({
+      username: name,
+      score: cleanScore,
+      skin: save.skin,
+      zone: cleanZone
+    });
+
+    const job = (async () => {
+      let result = await fetchJson('/api/leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: name, score: runScore, skin: save.skin })
-      });
-    } catch {}
+        body: payload
+      }, 7000);
+
+      // One automatic retry on transient network or 5xx hiccup
+      if (!result.ok && (result.status === 0 || result.status >= 500)) {
+        await new Promise((r) => setTimeout(r, 650));
+        result = await fetchJson('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload
+        }, 7000);
+      }
+
+      if (result.ok && result.data && Array.isArray(result.data.entries)) {
+        lastBoardPayload = result.data;
+        lastBoardFetchedAt = performance.now();
+        lastSubmitState = 'done';
+        justPostedName = name.toLowerCase();
+        updateOverRankUI();
+        if (!screens.board.classList.contains('hidden')) {
+          renderBoardPayload(result.data, true);
+        }
+        return result.data;
+      }
+
+      lastSubmitState = 'error';
+      updateOverRankUI();
+      return null;
+    })();
+
+    pendingBoardSubmit = job;
+    job.finally(() => {
+      if (pendingBoardSubmit === job) pendingBoardSubmit = null;
+    });
+    return job;
   }
 
-  function renderBoard(entries, note) {
-    const list = document.getElementById('boardList');
-    document.getElementById('boardNote').textContent = note;
-    list.innerHTML = '';
-    if (!entries.length) {
-      list.innerHTML = '<div class="board-empty">No scores yet. Set your name and start a run!</div>';
+  function showBoardSkeleton(statusText = 'Loading Top 20...') {
+    boardNote.textContent = statusText;
+    boardPodium.classList.remove('empty');
+    boardPodium.innerHTML = '<div class="podium-skel"></div><div class="podium-skel tall"></div><div class="podium-skel"></div>';
+    boardList.innerHTML = '<div class="board-skel"></div><div class="board-skel"></div><div class="board-skel"></div><div class="board-skel"></div>';
+    boardYouCard.classList.add('hidden');
+  }
+
+  function renderBoardYouCard(data) {
+    const me = data.me;
+    const myName = (save.username || '').trim();
+    boardYouCard.innerHTML = '';
+
+    if (me && me.rank) {
+      boardYouCard.classList.remove('hidden');
+      const row = document.createElement('div');
+      row.className = 'board-you-row';
+
+      const r = document.createElement('div');
+      r.className = 'board-you-rank';
+      r.textContent = '#' + me.rank;
+
+      const img = document.createElement('img');
+      img.className = 'board-avatar';
+      img.src = getSkinThumb(me.skin || save.skin);
+      img.alt = '';
+
+      const info = document.createElement('div');
+      info.className = 'board-you-info';
+      const title = document.createElement('div');
+      title.className = 'board-you-title';
+      title.textContent = me.username;
+      const gap = document.createElement('div');
+      gap.className = 'board-you-gap';
+      if (me.rank === 1) {
+        gap.textContent = 'Top flyer in Lagos Space — defend the crown!';
+      } else if (me.inTop20 && me.above) {
+        gap.textContent = `+${me.above.gap.toLocaleString()} pts to pass #${me.above.rank} (${me.above.username})`;
+      } else if (data.cutoffScore > 0) {
+        const need = Math.max(1, data.cutoffScore - me.score + 1);
+        gap.textContent = `+${need.toLocaleString()} pts to break into Top 20`;
+      } else {
+        gap.textContent = `Global #${me.rank} of ${data.totalPlayers}`;
+      }
+      info.append(title, gap);
+
+      const sc = document.createElement('div');
+      sc.className = 'board-score';
+      sc.textContent = Number(me.score || 0).toLocaleString();
+
+      row.append(r, img, info, sc);
+      boardYouCard.appendChild(row);
       return;
     }
-    entries.slice(0, 20).forEach((entry, i) => {
+
+    if (myName && save.best > 0) {
+      boardYouCard.classList.remove('hidden');
       const row = document.createElement('div');
-      const isMe = save.username && entry.username.toLowerCase() === save.username.toLowerCase();
-      row.className = 'board-row' + (isMe ? ' me' : '');
-      const cnv = document.createElement('canvas');
-      cnv.width = cnv.height = 64;
-      const skin = SKINS.find((s) => s.id === entry.skin) || SKINS[0];
-      paintPreview(cnv, 'dodo', skin);
-      const rank = document.createElement('div');
-      rank.className = 'board-rank';
-      rank.textContent = String(i + 1);
-      const nameEl = document.createElement('div');
-      nameEl.className = 'board-name';
-      nameEl.textContent = entry.username;
-      const scoreEl = document.createElement('div');
-      scoreEl.className = 'board-score';
-      scoreEl.textContent = Number(entry.score || 0).toLocaleString();
-      row.append(rank, cnv, nameEl, scoreEl);
-      list.appendChild(row);
-    });
+      row.className = 'board-you-row';
+      const img = document.createElement('img');
+      img.className = 'board-avatar';
+      img.src = getSkinThumb(save.skin);
+      img.alt = '';
+      const info = document.createElement('div');
+      info.className = 'board-you-info';
+      info.innerHTML = `<div class="board-you-title"></div><div class="board-you-gap">Best ${save.best.toLocaleString()} not on the board yet</div>`;
+      info.firstChild.textContent = myName;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary board-you-cta';
+      btn.textContent = 'Post best';
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        btn.textContent = 'Posting...';
+        submitScore(save.best, 1);
+      });
+      row.append(img, info, btn);
+      boardYouCard.appendChild(row);
+      return;
+    }
+
+    if (!myName) {
+      boardYouCard.classList.remove('hidden');
+      const form = document.createElement('form');
+      form.className = 'over-claim';
+      form.style.marginTop = '0';
+      const inp = document.createElement('input');
+      inp.className = 'name-input over-name-input';
+      inp.type = 'text';
+      inp.maxLength = 16;
+      inp.placeholder = save.best > 0 ? `Enter name to post ${save.best.toLocaleString()}` : 'Enter player name to compete';
+      const btn = document.createElement('button');
+      btn.type = 'submit';
+      btn.className = 'btn btn-primary over-claim-btn';
+      btn.textContent = save.best > 0 ? 'Post' : 'Save';
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const clean = inp.value.trim().slice(0, 16);
+        if (!clean) { inp.focus(); return; }
+        save.username = clean;
+        usernameInput.value = clean;
+        persist();
+        if (save.best > 0) submitScore(save.best, 1);
+        else openBoard(true);
+      });
+      form.append(inp, btn);
+      boardYouCard.appendChild(form);
+      return;
+    }
+
+    boardYouCard.classList.add('hidden');
   }
 
-  async function openBoard() {
+  function renderBoardPayload(data, animateMe = false) {
+    const entries = Array.isArray(data?.entries) ? data.entries.slice(0, 20) : [];
+    const total = data?.totalPlayers || entries.length;
+    const myLower = (save.username || '').trim().toLowerCase();
+
+    boardNote.textContent = total > 0
+      ? `Top 20 · ${total} global ${total === 1 ? 'flyer' : 'flyers'}`
+      : 'Top 20 global flyers';
+
+    boardPodium.innerHTML = '';
+    boardList.innerHTML = '';
+
+    if (!entries.length) {
+      boardPodium.classList.add('empty');
+      boardList.innerHTML = '<div class="board-empty">No scores yet. Set your name and claim #1!</div>';
+      renderBoardYouCard(data || { entries: [], totalPlayers: 0, cutoffScore: 0, me: null });
+      return;
+    }
+
+    // Top 3 arcade podium (ordered visually: #2 left, #1 elevated center, #3 right when 3 exist)
+    const top3 = entries.slice(0, 3);
+    const podiumOrder = top3.length === 3 ? [1, 0, 2] : top3.map((_, i) => i);
+    boardPodium.classList.remove('empty');
+    boardPodium.style.gridTemplateColumns = top3.length === 3
+      ? '1fr 1.12fr 1fr'
+      : `repeat(${top3.length}, minmax(0, 1fr))`;
+
+    const podFrag = document.createDocumentFragment();
+    for (const rankIdx of podiumOrder) {
+      const entry = top3[rankIdx];
+      const rankNum = rankIdx + 1;
+      const isMe = myLower && entry.username.toLowerCase() === myLower;
+      const card = document.createElement('div');
+      card.className = `podium-card p${rankNum}`
+        + (isMe ? ' me' : '')
+        + (animateMe && isMe ? ' just-posted' : '');
+
+      const badge = document.createElement('div');
+      badge.className = 'podium-badge';
+      badge.textContent = rankNum === 1 ? '★ #1' : `#${rankNum}`;
+
+      const avatar = document.createElement('img');
+      avatar.className = 'podium-avatar';
+      avatar.src = getSkinThumb(entry.skin);
+      avatar.alt = '';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'podium-name';
+      nameEl.textContent = entry.username;
+
+      const scoreEl = document.createElement('div');
+      scoreEl.className = 'podium-score';
+      scoreEl.textContent = Number(entry.score || 0).toLocaleString();
+
+      card.append(badge, avatar, nameEl, scoreEl);
+      podFrag.appendChild(card);
+    }
+    boardPodium.appendChild(podFrag);
+
+    // Ranked rows #4 - #20 using cached avatar images in one DocumentFragment paint
+    const rest = entries.slice(3);
+    let myRowEl = null;
+    if (rest.length) {
+      const listFrag = document.createDocumentFragment();
+      rest.forEach((entry, idx) => {
+        const rankNum = idx + 4;
+        const isMe = myLower && entry.username.toLowerCase() === myLower;
+        const row = document.createElement('div');
+        row.className = 'board-row'
+          + (isMe ? ' me' : '')
+          + (animateMe && isMe ? ' just-posted' : '');
+
+        const rankEl = document.createElement('div');
+        rankEl.className = 'board-rank';
+        rankEl.textContent = '#' + rankNum;
+
+        const avatar = document.createElement('img');
+        avatar.className = 'board-avatar';
+        avatar.src = getSkinThumb(entry.skin);
+        avatar.alt = '';
+
+        const ident = document.createElement('div');
+        ident.className = 'board-identity';
+        const nameLine = document.createElement('div');
+        nameLine.className = 'board-name-line';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'board-name';
+        nameEl.textContent = entry.username;
+        nameLine.appendChild(nameEl);
+        if (isMe) {
+          const tag = document.createElement('span');
+          tag.className = 'board-you-tag';
+          tag.textContent = 'You';
+          nameLine.appendChild(tag);
+        }
+        ident.appendChild(nameLine);
+
+        const metaParts = [];
+        if (entry.zone > 1) metaParts.push('Zone ' + entry.zone);
+        const ago = formatAgo(entry.ts);
+        if (ago) metaParts.push(ago);
+        if (metaParts.length) {
+          const sub = document.createElement('div');
+          sub.className = 'board-sub';
+          sub.textContent = metaParts.join(' · ');
+          ident.appendChild(sub);
+        }
+
+        const scoreEl = document.createElement('div');
+        scoreEl.className = 'board-score';
+        scoreEl.textContent = Number(entry.score || 0).toLocaleString();
+
+        row.append(rankEl, avatar, ident, scoreEl);
+        listFrag.appendChild(row);
+        if (isMe) myRowEl = row;
+      });
+      boardList.appendChild(listFrag);
+    }
+
+    renderBoardYouCard(data);
+    if (animateMe && myRowEl) {
+      requestAnimationFrame(() => myRowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    }
+  }
+
+  async function openBoard(forceRefresh = false) {
+    const force = forceRefresh === true;
+    const reqId = ++boardReqSeq;
     mode = 'title';
     hud.classList.add('hidden');
-    renderBoard([], 'Loading leaderboard from Vercel...');
     show('board');
-    try {
-      const res = await fetch('/api/leaderboard');
-      if (res.ok) {
-        const data = await res.json();
-        renderBoard(data.entries || [], 'Top 20 global flyers — hosted on Vercel.');
-        return;
-      }
-    } catch {}
-    renderBoard([], 'Could not reach the Vercel leaderboard right now.');
+    boardRefreshBtn.classList.add('spinning');
+
+    // Never race ahead of an in-flight score submission from a run that just ended
+    if (pendingBoardSubmit) {
+      if (!lastBoardPayload) showBoardSkeleton('Registering your score...');
+      else boardNote.textContent = 'Registering your score...';
+      await pendingBoardSubmit;
+      if (reqId !== boardReqSeq) return;
+    }
+
+    // If POST just returned a fresh Vercel snapshot moments ago, render it with 0ms wait
+    const ageMs = performance.now() - lastBoardFetchedAt;
+    if (!force && lastBoardPayload && ageMs < 4500) {
+      const shouldPulse = Boolean(justPostedName);
+      justPostedName = '';
+      renderBoardPayload(lastBoardPayload, shouldPulse);
+      boardRefreshBtn.classList.remove('spinning');
+      return;
+    }
+
+    if (lastBoardPayload) {
+      renderBoardPayload(lastBoardPayload, false);
+      boardNote.textContent = 'Refreshing leaderboard...';
+    } else {
+      showBoardSkeleton('Loading Top 20...');
+    }
+
+    const q = save.username ? ('?username=' + encodeURIComponent(save.username)) : '';
+    const result = await fetchJson('/api/leaderboard' + q, {}, 7000);
+    if (reqId !== boardReqSeq) return;
+    boardRefreshBtn.classList.remove('spinning');
+
+    if (result.ok && result.data && Array.isArray(result.data.entries)) {
+      lastBoardPayload = result.data;
+      lastBoardFetchedAt = performance.now();
+      const shouldPulse = Boolean(justPostedName);
+      justPostedName = '';
+      renderBoardPayload(result.data, shouldPulse);
+      return;
+    }
+
+    if (!lastBoardPayload) {
+      boardPodium.classList.add('empty');
+      boardNote.textContent = 'Connection issue';
+      boardList.innerHTML = '<div class="board-empty">Could not reach the leaderboard right now. Tap refresh to try again.</div>';
+    } else {
+      boardNote.textContent = 'Showing last synced board · tap refresh';
+    }
   }
 
   // Kitchen (Arcade Showcase Shop + Tabs)
@@ -2841,8 +3304,9 @@
   on('kitchenBtn', openKitchen);
   on('overKitchenBtn', openKitchen);
   on('kitchenBackBtn', toTitle);
-  on('boardBtn', openBoard);
-  on('overBoardBtn', openBoard);
+  on('boardBtn', () => openBoard(false));
+  on('overBoardBtn', () => openBoard(false));
+  on('boardRefreshBtn', () => openBoard(true));
   on('boardStartBtn', startRun);
   on('boardBackBtn', toTitle);
   on('pauseBtn', togglePause);
