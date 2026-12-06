@@ -264,6 +264,14 @@ html, body {
 
 .name-box {
   margin: 0 0 12px;
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 8px;
+}
+
+.pin-input {
+  padding: 0 10px;
+  letter-spacing: 0.14em;
 }
 
 .name-input {

@@ -1,6 +1,6 @@
-// Vercel Serverless Function for Super Dodo cloud profile save & restore.
-// Stores player cowries, unlocked plantains, upgrades, and best score in Vercel Blob by username.
+// Vercel Serverless Function for Super Dodo PIN-protected cloud profile save & restore.
 import { put, list } from '@vercel/blob';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 const PROFILES_PATH = 'profiles.json';
 const BOARD_PATH = 'leaderboard.json';
@@ -30,22 +30,45 @@ function sanitizeName(raw) {
   return String(raw || '').trim().replace(/[^\w\s-]/g, '').slice(0, 16);
 }
 
+function hashPin(username, pin) {
+  return createHash('sha256').update(`${username.toLowerCase()}:${String(pin || '').trim()}`).digest('hex');
+}
+
+function pinMatches(storedHash, username, pin) {
+  if (!storedHash || !pin) return false;
+  const a = Buffer.from(storedHash, 'hex');
+  const b = Buffer.from(hashPin(username, pin), 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   try {
     if (req.method === 'GET') {
       const username = sanitizeName(req.query?.username);
+      const pin = String(req.query?.pin || '').trim();
       if (!username) return res.status(400).json({ error: 'Username required' });
+
       const key = username.toLowerCase();
       const profiles = await readJsonBlob(PROFILES_PATH, {});
-      if (profiles[key]) {
-        return res.status(200).json({ profile: profiles[key] });
+      const existing = profiles[key];
+
+      if (existing) {
+        if (!pinMatches(existing.pinHash, username, pin)) {
+          return res.status(401).json({ error: 'Enter your PIN to unlock this account', locked: true });
+        }
+        const { pinHash, ...safeProfile } = existing;
+        return res.status(200).json({ profile: safeProfile });
       }
-      // Fallback: if player already has a score on the leaderboard (e.g. before cloud profiles), recover best & skin
+
+      // Legacy leaderboard-only account (no PIN set yet): require at least a 4-char PIN to claim it
       const board = await readJsonBlob(BOARD_PATH, []);
       const row = Array.isArray(board) ? board.find((e) => e.username.toLowerCase() === key) : null;
       if (row) {
+        if (pin.length < 4) {
+          return res.status(401).json({ error: 'Set a 4-digit PIN to claim this account', locked: true });
+        }
         return res.status(200).json({
           profile: {
             username: row.username,
@@ -61,17 +84,28 @@ export default async function handler(req, res) {
           fromLeaderboard: true
         });
       }
+
       return res.status(200).json({ profile: null });
     }
 
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       const username = sanitizeName(body.username);
+      const pin = String(body.pin || '').trim();
       if (!username) return res.status(400).json({ error: 'Username required' });
+      if (pin.length < 4) return res.status(400).json({ error: '4+ digit PIN required to save cloud account' });
+
       const key = username.toLowerCase();
       const profiles = await readJsonBlob(PROFILES_PATH, {});
+      const existing = profiles[key];
+
+      if (existing && existing.pinHash && !pinMatches(existing.pinHash, username, pin)) {
+        return res.status(403).json({ error: 'Wrong PIN for this username' });
+      }
+
       profiles[key] = {
         username,
+        pinHash: existing?.pinHash || hashPin(username, pin),
         best: Math.max(0, Math.floor(Number(body.best) || 0)),
         cowries: Math.max(0, Math.floor(Number(body.cowries) || 0)),
         unlocked: Array.isArray(body.unlocked) ? body.unlocked.slice(0, 20) : ['dodo'],

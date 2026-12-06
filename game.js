@@ -9,7 +9,7 @@
   const SAVE_KEY = 'super_dodo_v2';
   const old = JSON.parse(localStorage.getItem('super_dodo_save') || 'null');
   const save = Object.assign(
-    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pepperLvl: 0, emuLvl: 0, partyLvl: 0 },
+    { best: 0, cowries: 0, unlocked: ['dodo'], skin: 'dodo', sound: true, haptics: true, runs: 0, username: '', pin: '', pepperLvl: 0, emuLvl: 0, partyLvl: 0 },
     old ? { best: old.bestScore || 0, cowries: old.totalCowries || 0 } : {},
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
   );
@@ -2095,28 +2095,40 @@
     syncProfile();
   }
 
-  // Leaderboard, Username & Cloud Account Sync
+  // Leaderboard, Username & PIN-Protected Cloud Account Sync
   const usernameInput = document.getElementById('usernameInput');
+  const pinInput = document.getElementById('pinInput');
   usernameInput.value = save.username || '';
+  pinInput.value = save.pin || '';
   let restoreTimer = 0;
+  function queueRestore() {
+    clearTimeout(restoreTimer);
+    if ((save.username || '').length >= 2 && (save.pin || '').length >= 4) {
+      restoreTimer = setTimeout(() => restoreProfile(save.username, save.pin), 500);
+    }
+  }
   usernameInput.addEventListener('input', () => {
     save.username = usernameInput.value.trim().slice(0, 16);
     persist();
-    clearTimeout(restoreTimer);
-    if (save.username.length >= 2) {
-      restoreTimer = setTimeout(() => restoreProfile(save.username), 600);
-    }
+    queueRestore();
+  });
+  pinInput.addEventListener('input', () => {
+    save.pin = pinInput.value.trim().slice(0, 6);
+    persist();
+    queueRestore();
   });
 
   async function syncProfile() {
     const name = (save.username || '').trim();
-    if (!name) return;
+    const pin = (save.pin || '').trim();
+    if (!name || pin.length < 4) return;
     try {
       await fetch('/api/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: name,
+          pin,
           best: save.best,
           cowries: save.cowries,
           unlocked: save.unlocked,
@@ -2130,11 +2142,12 @@
     } catch {}
   }
 
-  async function restoreProfile(name) {
+  async function restoreProfile(name, pin) {
     const clean = (name || '').trim();
-    if (!clean) return;
+    const cleanPin = (pin || '').trim();
+    if (!clean || cleanPin.length < 4) return;
     try {
-      const res = await fetch('/api/profile?username=' + encodeURIComponent(clean));
+      const res = await fetch('/api/profile?username=' + encodeURIComponent(clean) + '&pin=' + encodeURIComponent(cleanPin));
       if (!res.ok) return;
       const data = await res.json();
       const prof = data.profile;
