@@ -338,6 +338,38 @@ html, body {
   opacity: 0.85;
 }
 
+.powered-by {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.powered-by span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vao-badge {
+  width: 104px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #070709;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.vao-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.48);
+  display: block;
+}
+
 /* ---------- Kitchen (Arcade Shop UI) ---------- */
 .shop-panel {
   max-width: 460px;
