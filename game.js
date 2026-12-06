@@ -520,21 +520,62 @@
     warp1: 'wormhole-1.mp3',
     warp2: 'wormhole-2.mp3'
   };
+  const sfxRaw = {};
   const sfxBufs = {};
-  let sfxLoaded = false;
-  let actx = null, noiseBuf = null;
+  let sfxFetching = false;
+  let actx = null, noiseBuf = null, iosUnlocked = false;
 
-  function loadAllSfx(a) {
-    if (sfxLoaded) return;
-    sfxLoaded = true;
+  // Fetch MP3 bytes immediately on load so they are ready on first tap
+  function prefetchSfx() {
+    if (sfxFetching) return;
+    sfxFetching = true;
     for (const [k, file] of Object.entries(SFX_FILES)) {
       fetch('/sounds/' + file)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .then((buf) => (buf ? a.decodeAudioData(buf) : null))
-        .then((decoded) => { if (decoded) sfxBufs[k] = decoded; })
+        .then((buf) => {
+          if (!buf) return;
+          sfxRaw[k] = buf;
+          if (actx) decodeOne(k, buf);
+        })
         .catch(() => {});
     }
   }
+
+  function decodeOne(k, buf) {
+    if (!actx || sfxBufs[k]) return;
+    try {
+      // slice(0) because decodeAudioData detaches the ArrayBuffer
+      actx.decodeAudioData(buf.slice(0), (decoded) => {
+        if (decoded) sfxBufs[k] = decoded;
+      }, () => {});
+    } catch {}
+  }
+
+  function unlockIOSAudio() {
+    // Allow audio even when iPhone side Silent/Mute switch is on (iOS 17+)
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+    const a = audio();
+    if (!a || iosUnlocked) return;
+    iosUnlocked = true;
+    try {
+      if (a.state === 'suspended') a.resume();
+      const b = a.createBuffer(1, 1, 22050);
+      const s = a.createBufferSource();
+      s.buffer = b;
+      s.connect(a.destination);
+      s.start(0);
+    } catch {}
+  }
+
+  // Unlock on first touch / pointer / click anywhere on iPhone
+  ['touchstart', 'pointerdown', 'click'].forEach((ev) => {
+    addEventListener(ev, unlockIOSAudio, { passive: true });
+  });
+  prefetchSfx();
 
   function audio() {
     if (!save.sound) return null;
@@ -544,29 +585,43 @@
         noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.6, actx.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        for (const [k, buf] of Object.entries(sfxRaw)) decodeOne(k, buf);
       } catch { return null; }
     }
     if (actx.state === 'suspended') actx.resume();
-    loadAllSfx(actx);
     return actx;
   }
 
   function playSfx(key, vol = 0.55, maxDur = 0) {
+    if (!save.sound) return false;
     const a = audio();
-    if (!a || !sfxBufs[key]) return false;
-    const src = a.createBufferSource();
-    src.buffer = sfxBufs[key];
-    const gn = a.createGain();
-    const t = a.currentTime;
-    gn.gain.setValueAtTime(vol, t);
-    if (maxDur > 0 && maxDur < src.buffer.duration) {
-      gn.gain.setValueAtTime(vol, t + Math.max(0, maxDur - 0.25));
-      gn.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
+    if (a && sfxBufs[key]) {
+      const src = a.createBufferSource();
+      src.buffer = sfxBufs[key];
+      const gn = a.createGain();
+      const t = a.currentTime;
+      gn.gain.setValueAtTime(vol, t);
+      if (maxDur > 0 && maxDur < src.buffer.duration) {
+        gn.gain.setValueAtTime(vol, t + Math.max(0, maxDur - 0.25));
+        gn.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
+      }
+      src.connect(gn).connect(a.destination);
+      src.start(t);
+      if (maxDur > 0) src.stop(t + maxDur + 0.02);
+      return true;
     }
-    src.connect(gn).connect(a.destination);
-    src.start(t);
-    if (maxDur > 0) src.stop(t + maxDur + 0.02);
-    return true;
+    // HTMLAudio fallback if Web Audio buffer is still decoding
+    if (SFX_FILES[key]) {
+      try {
+        const el = new Audio('/sounds/' + SFX_FILES[key]);
+        el.volume = Math.min(1, vol);
+        el.playsInline = true;
+        el.play().catch(() => {});
+        if (maxDur > 0) setTimeout(() => { el.pause(); el.currentTime = 0; }, maxDur * 1000);
+        return true;
+      } catch {}
+    }
+    return false;
   }
 
   function pickSfx(keys, vol = 0.55, maxDur = 0) {
