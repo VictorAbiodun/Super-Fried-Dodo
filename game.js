@@ -571,17 +571,16 @@
         s.start(0);
       } catch {}
     }
-    // Prime both BGM <audio> decks inside a real tap so iOS standalone PWA never blocks Zone 2 crossfades
-    if (!bgmPrimed && typeof bgmDecks !== 'undefined') {
+    // Prime all 4 permanent BGM <audio> elements inside a real tap so iOS standalone PWA never blocks zone crossfades
+    if (!bgmPrimed && typeof bgmPool !== 'undefined') {
       bgmPrimed = true;
-      bgmDecks.forEach((d, idx) => {
+      bgmPool.forEach((d, idx) => {
         try {
-          if (!d.src) d.src = '/sounds/' + encodeURIComponent(BGM_FILES[idx]);
           d.muted = true;
           const p = d.play();
           if (p && p.then) {
             p.then(() => {
-              if (bgmCurIdx < 0 || idx !== bgmActiveDeck) d.pause();
+              if (idx !== bgmCurIdx) d.pause();
               d.muted = false;
             }).catch(() => { d.muted = false; });
           } else {
@@ -675,58 +674,44 @@
     src.stop(t + dur);
   }
 
-  // Dual-deck seamless equal-power BGM crossfader (98 / 104 / 122 / 134 BPM)
+  // 4 permanent pre-primed <audio> elements (never swap .src so iOS PWA keeps audio unlocked)
   const BGM_FILES = ['98 BPM.mp3', '104 BPM.mp3', '122 BPM.mp3', '134 BPM.mp3'];
   const ZONE_BGM = [1, 2, 3, 0, 2]; // 104 -> 122 -> 134 -> 98 -> 122
   const SECRET_BGM = [3, 2, 0, 1, 3, 2];
-  const bgmPos = [0, 0, 0, 0];
-  const bgmDecks = [new Audio(), new Audio()];
-  bgmDecks.forEach((d) => { d.loop = true; d.preload = 'auto'; d.playsInline = true; d.volume = 0; });
+  const bgmPool = BGM_FILES.map((f) => {
+    const d = new Audio('/sounds/' + encodeURIComponent(f));
+    d.loop = true;
+    d.preload = 'auto';
+    d.playsInline = true;
+    d.volume = 0;
+    return d;
+  });
 
-  let bgmActiveDeck = 0;
   let bgmCurIdx = -1;
-  let bgmFade = null; // { fromDeck, toDeck, fromIdx, start, dur }
+  let bgmFade = null; // { fromIdx, toIdx, start, dur }
   let bgmMaster = 0.36;
 
-  function switchBgm(idx, fadeMs = 3000) {
+  function switchBgm(idx, fadeMs = 3500) {
     if (!save.sound) { bgmCurIdx = idx; return; }
-    if (idx === bgmCurIdx && !bgmDecks[bgmActiveDeck].paused) return;
+    if (idx === bgmCurIdx && !bgmPool[idx].paused) return;
 
-    const fromDeck = bgmActiveDeck;
-    const toDeck = 1 - bgmActiveDeck;
     const prevIdx = bgmCurIdx;
-    bgmActiveDeck = toDeck;
     bgmCurIdx = idx;
+    const el = bgmPool[idx];
+    el.muted = false;
+    el.volume = 0;
+    el.play().catch(() => {});
 
-    const el = bgmDecks[toDeck];
-    const src = '/sounds/' + encodeURIComponent(BGM_FILES[idx]);
-    if (!el.src.endsWith(src)) el.src = src;
-
-    const resumeAt = bgmPos[idx] || 0;
-    const seekAndPlay = () => {
-      try {
-        if (el.duration && resumeAt > 0 && resumeAt < el.duration - 8) el.currentTime = resumeAt;
-      } catch {}
-      el.volume = 0;
-      el.play().catch(() => {});
-    };
-
-    if (el.readyState >= 1) seekAndPlay();
-    else {
-      el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
-      el.play().catch(() => {});
-    }
-
-    if (prevIdx < 0 || bgmDecks[fromDeck].paused) {
-      bgmFade = { fromDeck: -1, toDeck, fromIdx: -1, start: performance.now(), dur: 1200 };
+    if (prevIdx < 0 || prevIdx === idx || bgmPool[prevIdx].paused) {
+      bgmFade = { fromIdx: -1, toIdx: idx, start: performance.now(), dur: 1200 };
     } else {
-      bgmFade = { fromDeck, toDeck, fromIdx: prevIdx, start: performance.now(), dur: fadeMs };
+      bgmFade = { fromIdx: prevIdx, toIdx: idx, start: performance.now(), dur: fadeMs };
     }
   }
 
   function tickBgm(now) {
     if (!save.sound) {
-      bgmDecks.forEach((d) => { if (!d.paused) d.pause(); });
+      bgmPool.forEach((d) => { if (!d.paused) d.pause(); });
       return;
     }
     const targetMaster = mode === 'play' ? 0.38 : 0.14;
@@ -736,21 +721,20 @@
       const t = Math.max(0, Math.min(1, (now - bgmFade.start) / bgmFade.dur));
       const gainIn = Math.max(0, Math.sin(t * Math.PI * 0.5));
       const gainOut = Math.max(0, Math.cos(t * Math.PI * 0.5));
-      bgmDecks[bgmFade.toDeck].volume = Math.max(0, Math.min(1, bgmMaster * gainIn));
-      if (bgmFade.fromDeck >= 0) {
-        bgmDecks[bgmFade.fromDeck].volume = Math.max(0, Math.min(1, bgmMaster * gainOut));
+      bgmPool[bgmFade.toIdx].volume = Math.max(0, Math.min(1, bgmMaster * gainIn));
+      if (bgmFade.fromIdx >= 0) {
+        bgmPool[bgmFade.fromIdx].volume = Math.max(0, Math.min(1, bgmMaster * gainOut));
       }
       if (t >= 1) {
-        if (bgmFade.fromDeck >= 0) {
-          const oldEl = bgmDecks[bgmFade.fromDeck];
-          if (bgmFade.fromIdx >= 0) bgmPos[bgmFade.fromIdx] = oldEl.currentTime || 0;
+        if (bgmFade.fromIdx >= 0) {
+          const oldEl = bgmPool[bgmFade.fromIdx];
           oldEl.pause();
           oldEl.volume = 0;
         }
         bgmFade = null;
       }
-    } else if (bgmCurIdx >= 0 && !bgmDecks[bgmActiveDeck].paused) {
-      bgmDecks[bgmActiveDeck].volume = Math.min(1, bgmMaster);
+    } else if (bgmCurIdx >= 0 && !bgmPool[bgmCurIdx].paused) {
+      bgmPool[bgmCurIdx].volume = Math.min(1, bgmMaster);
     }
   }
   const buzz = (ms) => { if (save.haptics && navigator.vibrate) navigator.vibrate(ms); };
@@ -762,7 +746,8 @@
   let player = null;
   let obstacles = [], pickups = [], particles = [], texts = [];
   let score = 0, combo = 1, comboTimer = 0, runCowries = 0;
-  let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1;
+  const ZONE_FRAMES = 80 * 60; // 1 minute 20 seconds per zone & song at 60 Hz
+  let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1, zoneFrame = 0, zoneNumber = 1;
   let spawnT = 0, pickupT = 0, streakT = 0, wormholeT = 0;
   let power = 0;
   let emuTimer = 0, shieldHits = 0, magnetTimer = 0, jollofTimer = 0, nitroTimer = 0, invulnTimer = 0;
@@ -787,7 +772,7 @@
     player = newPlayer();
     obstacles = []; pickups = []; particles = []; texts = [];
     score = 0; combo = 1; comboTimer = 0; runCowries = 0;
-    distance = 0; zoneIdx = 0; prevZone = 0; zoneFade = 1;
+    distance = 0; zoneIdx = 0; prevZone = 0; zoneFade = 1; zoneFrame = 0; zoneNumber = 1;
     spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
     power = 0; emuTimer = 0; shieldHits = 0; magnetTimer = 0; jollofTimer = 0; nitroTimer = 0; invulnTimer = 0;
     inSecret = false; secretTimer = 0; secretZoneIdx = 0; secretStepT = 0; drunkPopup = null;
@@ -1055,11 +1040,14 @@
         floatText(player.x, player.y - 30 * U, 'Pulled back!', '#ff4d8d');
       }
     } else {
-      const z = Math.floor(distance / ZONE_LENGTH) % ZONES.length;
-      if (z !== zoneIdx) {
-        prevZone = zoneIdx; zoneIdx = z; zoneFade = 0;
-        banner(ZONES[z].name, 'Zone ' + (Math.floor(distance / ZONE_LENGTH) + 1));
-        switchBgm(ZONE_BGM[z], 3200);
+      if (++zoneFrame >= ZONE_FRAMES) {
+        zoneFrame = 0;
+        zoneNumber++;
+        prevZone = zoneIdx;
+        zoneIdx = (zoneIdx + 1) % ZONES.length;
+        zoneFade = 0;
+        banner(ZONES[zoneIdx].name, 'Zone ' + zoneNumber);
+        switchBgm(ZONE_BGM[zoneIdx], 3500);
         tone(520, 'triangle', 0.25, 0.06, 260);
       }
       if (distance > 1600 && --wormholeT <= 0) {
@@ -2511,7 +2499,7 @@
     save.sound = e.target.checked;
     persist();
     if (save.sound && bgmCurIdx >= 0) {
-      const el = bgmDecks[bgmActiveDeck];
+      const el = bgmPool[bgmCurIdx];
       if (el.paused) el.play().catch(() => {});
     }
   });
@@ -2521,9 +2509,9 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (mode === 'play') togglePause();
-      bgmDecks.forEach((d) => { if (!d.paused) d.pause(); });
-    } else if (save.sound && bgmCurIdx >= 0 && bgmDecks[bgmActiveDeck].paused) {
-      bgmDecks[bgmActiveDeck].play().catch(() => {});
+      bgmPool.forEach((d) => { if (!d.paused) d.pause(); });
+    } else if (save.sound && bgmCurIdx >= 0 && bgmPool[bgmCurIdx].paused) {
+      bgmPool[bgmCurIdx].play().catch(() => {});
     }
   });
   addEventListener('blur', () => { if (mode === 'play') togglePause(); });
