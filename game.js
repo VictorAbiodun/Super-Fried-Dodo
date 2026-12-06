@@ -2516,24 +2516,39 @@
   });
   addEventListener('blur', () => { if (mode === 'play') togglePause(); });
 
-  // Install prompt (Android / desktop Chrome) and iOS hint
+  // Install prompt (Android / desktop Chrome) and iOS / Android fallback hints
   let deferredPrompt = null;
   const installBtn = document.getElementById('installBtn');
+  const androidHint = document.getElementById('androidHint');
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /android/i.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
+
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    installBtn.classList.remove('hidden');
+    if (!standalone) {
+      installBtn.classList.remove('hidden');
+      androidHint.hidden = true;
+    }
   });
   installBtn.addEventListener('click', async () => {
     if (!deferredPrompt) return;
     deferredPrompt.prompt();
-    await deferredPrompt.userChoice.catch(() => {});
+    const choice = await deferredPrompt.userChoice.catch(() => null);
+    if (choice && choice.outcome === 'accepted') {
+      installBtn.classList.add('hidden');
+      androidHint.hidden = true;
+    }
     deferredPrompt = null;
-    installBtn.classList.add('hidden');
   });
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  addEventListener('appinstalled', () => {
+    installBtn.classList.add('hidden');
+    androidHint.hidden = true;
+    deferredPrompt = null;
+  });
   if (isIOS && !standalone) document.getElementById('iosHint').hidden = false;
+  if (isAndroid && !standalone && !deferredPrompt) androidHint.hidden = false;
   if (matchMedia('(pointer: coarse)').matches) document.querySelector('.controls-hint').textContent = 'Drag anywhere on the screen to steer.';
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

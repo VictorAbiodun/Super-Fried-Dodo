@@ -2,6 +2,7 @@
   "name": "Super Dodo",
   "short_name": "Super Dodo",
   "description": "A plantain space arcade game. Steer fried plantain through five space zones.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",
