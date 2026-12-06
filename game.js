@@ -503,9 +503,39 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Audio (synthesised, no files)
+  // Audio (real recorded MP3s via Web Audio API + synth fallback for UI)
   // ---------------------------------------------------------------------------
+  const SFX_FILES = {
+    horn2: 'danfo-horn-2.mp3',
+    horn3: 'danfo-horn-3.mp3',
+    sizzle: 'frying-sizzle-2.mp3',
+    p1: 'powerup-1.mp3',
+    p2: 'powerup-2.mp3',
+    p3: 'powerup-3.mp3',
+    p4: 'powerup-4.mp3',
+    coin: 'coin-2.mp3',
+    hit: 'collision-2.mp3',
+    whoosh1: 'whoosh-1.mp3',
+    whoosh2: 'whoosh-2.mp3',
+    warp1: 'wormhole-1.mp3',
+    warp2: 'wormhole-2.mp3'
+  };
+  const sfxBufs = {};
+  let sfxLoaded = false;
   let actx = null, noiseBuf = null;
+
+  function loadAllSfx(a) {
+    if (sfxLoaded) return;
+    sfxLoaded = true;
+    for (const [k, file] of Object.entries(SFX_FILES)) {
+      fetch('/sounds/' + file)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((buf) => (buf ? a.decodeAudioData(buf) : null))
+        .then((decoded) => { if (decoded) sfxBufs[k] = decoded; })
+        .catch(() => {});
+    }
+  }
+
   function audio() {
     if (!save.sound) return null;
     if (!actx) {
@@ -517,8 +547,32 @@
       } catch { return null; }
     }
     if (actx.state === 'suspended') actx.resume();
+    loadAllSfx(actx);
     return actx;
   }
+
+  function playSfx(key, vol = 0.55, maxDur = 0) {
+    const a = audio();
+    if (!a || !sfxBufs[key]) return false;
+    const src = a.createBufferSource();
+    src.buffer = sfxBufs[key];
+    const gn = a.createGain();
+    const t = a.currentTime;
+    gn.gain.setValueAtTime(vol, t);
+    if (maxDur > 0 && maxDur < src.buffer.duration) {
+      gn.gain.setValueAtTime(vol, t + Math.max(0, maxDur - 0.25));
+      gn.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
+    }
+    src.connect(gn).connect(a.destination);
+    src.start(t);
+    if (maxDur > 0) src.stop(t + maxDur + 0.02);
+    return true;
+  }
+
+  function pickSfx(keys, vol = 0.55, maxDur = 0) {
+    return playSfx(keys[Math.floor(Math.random() * keys.length)], vol, maxDur);
+  }
+
   function tone(freq, type = 'sine', dur = 0.12, vol = 0.07, slide = 0) {
     const a = audio(); if (!a) return;
     const o = a.createOscillator(), gn = a.createGain(), t = a.currentTime;
@@ -531,13 +585,14 @@
     o.start(t);
     o.stop(t + dur + 0.02);
   }
-  function sizzle(dur = 0.5, vol = 0.12) {
+  function sizzle(dur = 1.2, vol = 0.45) {
+    if (playSfx('sizzle', vol, dur)) return;
     const a = audio(); if (!a || !noiseBuf) return;
     const src = a.createBufferSource(), f = a.createBiquadFilter(), gn = a.createGain(), t = a.currentTime;
     src.buffer = noiseBuf;
     f.type = 'highpass';
     f.frequency.value = 2500;
-    gn.gain.setValueAtTime(vol, t);
+    gn.gain.setValueAtTime(0.12, t);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(gn).connect(a.destination);
     src.start(t);
@@ -651,6 +706,7 @@
         vx: (fromLeft ? 1 : -1) * rand(7.4, 9.0) * U,
         warn: 64, phase: 0, minD: Infinity, paid: false
       });
+      pickSfx(['horn2', 'horn3'], 0.5);
     } else if (z === 2) {
       // Abuja Suya Strip: Spinning Suya Skewer
       const len = rand(72, 105) * U;
@@ -837,7 +893,7 @@
         zoneFade = 0;
         flash = 0.7;
         banner(ZONES[zoneIdx].name, 'Returned to Lagos Space');
-        tone(440, 'sine', 0.3, 0.08, -180);
+        pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.55);
         floatText(player.x, player.y - 30 * U, 'Pulled back!', '#ff4d8d');
       }
     } else {
@@ -999,7 +1055,7 @@
           burst(p.x, p.y, '#ff4d8d', 28, 6);
           burst(p.x, p.y, '#6b0f2b', 18, 4);
           banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
-          tone(320, 'sine', 0.35, 0.09, 540);
+          pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.6);
           buzz([20, 30, 40]);
           return;
         }
@@ -1077,7 +1133,7 @@
       flash = 0.55;
       burst(player.x, player.y, '#2ec4b6', 24, 5.5);
       floatText(player.x, player.y - 26 * U, 'Shield saved you!', '#9bf6ec');
-      tone(280, 'triangle', 0.22, 0.08, 180);
+      playSfx('hit', 0.45, 0.9);
       buzz([25, 20, 25]);
       if (o.type !== 'streak') obstacles.splice(i, 1);
       return true;
@@ -1091,7 +1147,7 @@
     burst(x, y, '#2a1408', 10, 3);
     floatText(x, y, '+' + pts, col);
     score += pts;
-    tone(200, 'sawtooth', 0.12, 0.06, -100);
+    playSfx('hit', 0.42, 0.7);
     buzz(15);
     shake = Math.max(shake, 5 * U);
     obstacles.splice(i, 1);
@@ -1113,52 +1169,50 @@
         if (c.kind === 'bite') {
           score += 10 * combo * (jollofTimer > 0 ? 2 : 1);
           burst(c.x, c.y, '#ffc23d', 6, 2.5);
-          tone(700 + (timeAlive % 5) * 60, 'triangle', 0.06, 0.04);
         } else if (c.kind === 'cowrie') {
           runCowries++; save.cowries++;
           score += 100 * (jollofTimer > 0 ? 2 : 1);
           burst(c.x, c.y, '#fff4e0', 12, 3.5);
           floatText(c.x, c.y - 10, '+1 cowrie', '#fff4e0');
-          tone(988, 'sine', 0.08, 0.06); setTimeout(() => tone(1319, 'sine', 0.12, 0.05), 70);
+          playSfx('coin', 0.55);
           buzz(12);
         } else if (c.kind === 'pepper') {
           power = pepperMax();
           burst(c.x, c.y, '#e5383b', 18, 4.5);
           floatText(c.x, c.y - 10, 'Pepper power!', '#ff6b5c');
-          sizzle(0.35, 0.08);
-          tone(330, 'square', 0.25, 0.05, 330);
+          sizzle(1.2, 0.5);
           buzz([10, 40, 10]);
           flash = 0.5;
         } else if (c.kind === 'emu') {
           emuTimer = emuMax();
           drunkPopup = { text: 'PALM WINE CHILL!', sub: '50% Slow-Mo', life: 1.0 };
           burst(c.x, c.y, '#fff9eb', 16, 4);
-          tone(260, 'sine', 0.3, 0.07, -60);
+          playSfx('p1', 0.55);
           buzz(15);
         } else if (c.kind === 'shield') {
           shieldHits = 1;
           burst(c.x, c.y, '#2ec4b6', 16, 4);
           floatText(c.x, c.y - 10, 'Enamel Shield!', '#9bf6ec');
-          tone(580, 'triangle', 0.2, 0.07, 180);
+          playSfx('p2', 0.55);
           buzz(15);
         } else if (c.kind === 'magnet') {
           magnetTimer = partyMax();
           burst(c.x, c.y, '#ffe599', 16, 4);
           floatText(c.x, c.y - 10, 'Garri Magnet!', '#ffe599');
-          tone(660, 'sine', 0.22, 0.07, 240);
+          playSfx('p3', 0.55);
           buzz(15);
         } else if (c.kind === 'jollof') {
           jollofTimer = partyMax();
           comboTimer = Math.max(comboTimer, 200);
           burst(c.x, c.y, '#ff6a1a', 18, 4.5);
           floatText(c.x, c.y - 10, 'Party Jollof 2x!', '#ff9f43');
-          tone(520, 'triangle', 0.25, 0.08, 320);
+          playSfx('p4', 0.55);
           buzz([15, 25, 15]);
         } else if (c.kind === 'nitro') {
           nitroTimer = 270;
           burst(c.x, c.y, '#00d4ff', 24, 5.5);
           floatText(c.x, c.y - 10, 'OKADA NITRO!', '#80f5ff');
-          tone(400, 'sawtooth', 0.3, 0.08, 600);
+          pickSfx(['whoosh1', 'whoosh2', 'warp1', 'warp2'], 0.6);
           buzz([20, 30, 20]);
           flash = 0.65;
         }
@@ -1187,8 +1241,8 @@
     flash = 0.8;
     burst(player.x, player.y, '#ffc23d', 26, 6);
     burst(player.x, player.y, '#3a1808', 18, 4);
-    sizzle(0.7, 0.14);
-    tone(180, 'sawtooth', 0.4, 0.09, -120);
+    playSfx('hit', 0.65);
+    sizzle(1.4, 0.45);
     buzz([40, 30, 80]);
   }
 
