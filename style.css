@@ -172,6 +172,108 @@ html, body {
 }
 #zoneBanner.show { opacity: 1; transform: none; }
 
+/* ---------- Live Interactive Tutorial Card ---------- */
+.tut-card {
+  position: fixed;
+  top: calc(var(--sat) + 72px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(352px, calc(100vw - 28px));
+  padding: 11px 13px 12px;
+  border-radius: 18px;
+  background: rgba(20, 12, 6, 0.88);
+  border: 1.5px solid rgba(255, 194, 61, 0.5);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 15;
+  animation: tutIn 0.25s ease;
+}
+.tut-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+.tut-dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.tut-dot {
+  width: 18px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.2s ease, width 0.2s ease;
+}
+.tut-dot.done { background: #2ec4b6; }
+.tut-dot.active { width: 28px; background: var(--gold); }
+.tut-skip {
+  pointer-events: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tut-skip:active { transform: scale(0.95); }
+.tut-body {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+}
+.tut-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(255, 194, 61, 0.12);
+  border: 1px solid rgba(255, 194, 61, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+}
+.tut-icon img { width: 28px; height: 28px; object-fit: contain; }
+.tut-icon.dual img { width: 17px; height: 17px; }
+.tut-copy { flex: 1; min-width: 0; }
+.tut-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--gold);
+  line-height: 1.2;
+}
+.tut-sub {
+  margin-top: 3px;
+  font-size: 0.76rem;
+  color: var(--ink);
+  opacity: 0.9;
+  line-height: 1.32;
+}
+@keyframes tutIn {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.over-tip {
+  margin: 8px 0 2px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(46, 196, 182, 0.12);
+  border: 1px solid rgba(46, 196, 182, 0.3);
+  color: #9bf6ec;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
 /* ---------- Screens ---------- */
 .screen {
   position: fixed;

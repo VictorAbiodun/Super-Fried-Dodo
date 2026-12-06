@@ -53,6 +53,23 @@
   <div id="powerBar" class="hidden"><div id="powerFill"></div></div>
   <div id="zoneBanner" aria-live="polite"></div>
 
+  <!-- Live Interactive Tutorial HUD (Subway Surfers style, drag passes right through) -->
+  <div id="tutCard" class="tut-card hidden" aria-live="polite">
+    <div class="tut-top">
+      <div class="tut-dots" id="tutDots">
+        <span class="tut-dot active"></span><span class="tut-dot"></span><span class="tut-dot"></span><span class="tut-dot"></span>
+      </div>
+      <button type="button" class="tut-skip" id="tutSkipBtn">Skip</button>
+    </div>
+    <div class="tut-body">
+      <div class="tut-icon" id="tutIcon"></div>
+      <div class="tut-copy">
+        <div class="tut-title" id="tutTitle">Drag to steer</div>
+        <div class="tut-sub" id="tutSub">Slide anywhere on the screen to move left and right.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Title -->
   <section class="screen" id="titleScreen">
     <div class="panel">
@@ -78,6 +95,7 @@
           <button class="btn btn-secondary" id="boardBtn">Leaderboard</button>
         </div>
       </div>
+      <button class="btn-link" id="tutBtn">How to play</button>
       <button class="btn-link hidden" id="installBtn">Install app on phone</button>
       <p class="hint" id="iosHint" hidden>On iPhone: tap Share, then Add to Home Screen to play fullscreen.</p>
       <p class="hint" id="androidHint" hidden>On Android: tap the browser menu (&#8942;) &rarr; <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
@@ -178,6 +196,7 @@
       </div>
       <div class="actions">
         <button class="btn btn-primary" id="resumeBtn">Resume run</button>
+        <button class="btn btn-secondary" id="pauseTutBtn">Replay tutorial</button>
         <button class="btn btn-secondary" id="quitBtn">Quit to title</button>
       </div>
     </div>
@@ -214,6 +233,7 @@
         <div><span>Cowries</span><strong id="overCowries">+0</strong></div>
       </div>
       <p class="new-best hidden" id="newBest">New best score</p>
+      <p class="over-tip hidden" id="overKitchenTip">Spend Dodo Cubes in The Kitchen to unlock and upgrade plantains.</p>
       <div class="over-rank hidden" id="overRankBox">
         <div class="over-rank-status" id="overRankStatus"></div>
         <form class="over-claim hidden" id="overClaimForm" autocomplete="off">

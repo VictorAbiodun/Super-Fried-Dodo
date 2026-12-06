@@ -27,6 +27,9 @@
   if (!Array.isArray(save.loadout)) save.loadout = [];
   save.cubes = Math.max(0, Math.floor(Number(save.cubes) || 0));
   save.cowries = Math.max(0, Math.floor(Number(save.cowries) || 0));
+  if (typeof save.tutDone !== 'boolean') {
+    save.tutDone = Boolean(save.runs > 0 || save.best > 0);
+  }
   // One-time rollback of Doma's pre-rebalance 70,846 multi-shield score back to 47,732
   if ((save.username || '').trim().toLowerCase() === 'doma' && save.best === 70846) {
     save.best = 47732;
@@ -1343,6 +1346,205 @@
   let shake = 0, flash = 0, dyingT = 0, deathCause = 'meteor';
   let timeAlive = 0;
 
+  // Live Interactive Tutorial (Subway Surfers style: teaches by doing on first run)
+  const tutCard = document.getElementById('tutCard');
+  const tutDots = document.getElementById('tutDots');
+  const tutIcon = document.getElementById('tutIcon');
+  const tutTitle = document.getElementById('tutTitle');
+  const tutSub = document.getElementById('tutSub');
+  const overKitchenTip = document.getElementById('overKitchenTip');
+
+  let tutActive = false, tutStage = 0, tutTicks = 0;
+  let tutMoved = 0, tutCollected = 0, tutDodged = 0;
+  let tutShieldPicked = false, tutShieldBlocked = false;
+  let tutMeteor2Spawned = false, tutShieldMeteorSpawned = false;
+
+  function spawnTutMeteor(x) {
+    const r = 27 * U;
+    const cx = Math.max(r + 18 * U, Math.min(W - r - 18 * U, x));
+    const pts = [];
+    for (let i = 0; i < 9; i++) pts.push(r * rand(0.82, 1.08));
+    obstacles.push({
+      type: 'meteor', x: cx, y: -r * 2.2, r,
+      vx: 0, vy: 0.88, rot: rand(0, 6.28), vrot: 0.025, pts,
+      minD: Infinity, paid: false, tut: true
+    });
+  }
+
+  function setTutStage(stage) {
+    tutStage = stage;
+    tutTicks = 0;
+    const isTouch = matchMedia('(pointer: coarse)').matches;
+    const dots = tutDots.children;
+    for (let i = 0; i < dots.length; i++) {
+      dots[i].className = 'tut-dot' + (i < stage ? ' done' : i === stage ? ' active' : '');
+    }
+    tutIcon.className = 'tut-icon';
+    if (stage === 0) {
+      tutIcon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M4 12h16" fill="none" stroke="#ffc23d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      tutTitle.textContent = isTouch ? 'Drag to steer' : 'Drag or use Arrow keys';
+      tutSub.textContent = isTouch ? 'Slide your finger anywhere on screen to move.' : 'Drag anywhere or press Arrows / WASD to move.';
+    } else if (stage === 1) {
+      tutIcon.className = 'tut-icon dual';
+      tutIcon.innerHTML = `<img src="${getCurrencyThumb('cubes')}" alt="" /><img src="${getCurrencyThumb('cowries')}" alt="" />`;
+      tutTitle.textContent = 'Collect Cubes & Cowries';
+      tutSub.textContent = 'Cubes buy upgrades & skins. Cowries revive you!';
+      // Spawn a clean welcoming trail of 6 Dodo Cubes ending in 1 gleaming Cowrie
+      const baseX = Math.max(60 * U, Math.min(W - 60 * U, W * 0.5));
+      for (let i = 0; i < 6; i++) {
+        const cx = baseX + Math.sin(i * 0.65) * 42 * U;
+        pickups.push({ kind: 'bite', x: Math.max(32, Math.min(W - 32, cx)), y: -30 - i * 40 * U, ph: i * 0.5, tut: true });
+      }
+      pickups.push({ kind: 'cowrie', x: baseX, y: -30 - 6 * 40 * U - 16 * U, ph: 0, tut: true });
+    } else if (stage === 2) {
+      tutIcon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3l9 16H3L12 3Zm0 6v4m0 3.2h.01" fill="none" stroke="#ff7a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      tutTitle.textContent = 'Dodge burnt meteors';
+      tutSub.textContent = 'Slide around hazards — pass close for Combo x2!';
+      tutMeteor2Spawned = false;
+      spawnTutMeteor(player.x);
+    } else if (stage === 3) {
+      tutIcon.innerHTML = `<img src="/${encodeURIComponent(SVG_FILES.shield)}" alt="" />`;
+      tutTitle.textContent = 'Grab the Enamel Shield';
+      tutSub.textContent = 'Blocks a hit! Upgrade plantains in The Kitchen.';
+      tutShieldPicked = false;
+      tutShieldBlocked = false;
+      tutShieldMeteorSpawned = false;
+      const sx = Math.max(W * 0.28, Math.min(W * 0.72, player.x));
+      pickups.push({ kind: 'shield', x: sx, y: -32 * U, ph: 0, tut: true });
+    }
+    tutCard.classList.remove('hidden');
+  }
+
+  function finishTutorial(skipped = false) {
+    if (!tutActive) return;
+    tutActive = false;
+    save.tutDone = true;
+    persist();
+    tutCard.classList.add('hidden');
+    zoneFrame = 0;
+    spawnT = 50;
+    pickupT = 25;
+    streakT = 900;
+    wormholeT = 720;
+    if (skipped) {
+      obstacles = [];
+      banner(ZONES[0].name, 'Zone 1');
+    } else {
+      burst(player.x, player.y, '#ffc23d', 24, 5.5);
+      burst(player.x, player.y, '#2ec4b6', 18, 4.5);
+      tone(660, 'triangle', 0.12, 0.06);
+      setTimeout(() => tone(880, 'triangle', 0.16, 0.06), 100);
+      banner(ZONES[0].name, "You're Ready · Zone 1");
+    }
+  }
+
+  function stepTutorial() {
+    tutTicks++;
+    if (tutStage === 0) {
+      if (tutMoved >= 85 * U && tutTicks >= 24) {
+        floatText(player.x, player.y - 38 * U, 'Nice!', '#7ef0d0');
+        tone(660, 'triangle', 0.1, 0.05);
+        setTutStage(1);
+      }
+    } else if (tutStage === 1) {
+      const remainingTutPickups = pickups.some((c) => c.tut);
+      if (tutCollected >= 4 || (tutCollected >= 1 && !remainingTutPickups) || tutTicks >= 310) {
+        floatText(player.x, player.y - 38 * U, 'Sweet!', '#ffc23d');
+        tone(740, 'triangle', 0.1, 0.05);
+        setTutStage(2);
+      }
+    } else if (tutStage === 2) {
+      if (!tutMeteor2Spawned && tutTicks >= 78) {
+        tutMeteor2Spawned = true;
+        const altX = player.x < W * 0.5 ? W * 0.68 : W * 0.32;
+        spawnTutMeteor(altX);
+      }
+      for (const o of obstacles) {
+        if (o.tut && !o.tutCounted && o.y - o.r > player.y + player.r) {
+          o.tutCounted = true;
+          tutDodged++;
+        }
+      }
+      if (tutDodged >= 2 || (tutDodged >= 1 && obstacles.length === 0 && tutTicks >= 165) || tutTicks >= 360) {
+        floatText(player.x, player.y - 38 * U, 'Sharp!', '#7ef0d0');
+        tone(780, 'triangle', 0.1, 0.05);
+        setTutStage(3);
+      }
+    } else if (tutStage === 3) {
+      if (!tutShieldMeteorSpawned && (tutShieldPicked || tutTicks >= 120)) {
+        tutShieldMeteorSpawned = true;
+        spawnTutMeteor(player.x);
+      }
+      if (tutShieldBlocked || (tutShieldMeteorSpawned && obstacles.length === 0 && tutTicks >= 150) || tutTicks >= 340) {
+        finishTutorial(false);
+      }
+    }
+  }
+
+  function drawTutorialGuide() {
+    if (!tutActive || mode !== 'play') return;
+    ctx.save();
+    if (tutStage === 0) {
+      // Animated horizontal drag pill + sliding touch indicator beneath plantain
+      const gy = Math.min(H - 54 * U, player.y + 62 * U);
+      const span = 56 * U;
+      const slide = Math.sin(timeAlive * 0.085) * span;
+      ctx.strokeStyle = 'rgba(255, 194, 61, 0.45)';
+      ctx.lineWidth = 2.5 * U;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - span, gy);
+      ctx.lineTo(W / 2 + span, gy);
+      ctx.stroke();
+
+      // Sliding golden touch dot
+      ctx.fillStyle = 'rgba(255, 194, 61, 0.25)';
+      ctx.beginPath(); ctx.arc(W / 2 + slide, gy, 15 * U, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffc23d';
+      ctx.beginPath(); ctx.arc(W / 2 + slide, gy, 6.5 * U, 0, Math.PI * 2); ctx.fill();
+    } else if (tutStage === 1) {
+      for (const c of pickups) {
+        if (c.kind === 'cowrie') {
+          const pulse = 1 + Math.sin(timeAlive * 0.16) * 0.16;
+          ctx.strokeStyle = 'rgba(255, 244, 224, 0.72)';
+          ctx.lineWidth = 2 * U;
+          ctx.beginPath(); ctx.arc(c.x, c.y, 24 * U * pulse, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    } else if (tutStage === 2) {
+      // Subtle dodge cue pointing away from closest incoming meteor above the player
+      for (const o of obstacles) {
+        if (o.y > 0 && o.y < player.y && Math.abs(o.x - player.x) < 75 * U) {
+          const goRight = o.x < W * 0.5;
+          const ax = player.x + (goRight ? 46 * U : -46 * U);
+          const ay = player.y;
+          const dir = goRight ? 1 : -1;
+          const bob = Math.sin(timeAlive * 0.25) * 4 * U;
+          ctx.strokeStyle = 'rgba(126, 240, 208, 0.9)';
+          ctx.lineWidth = 3 * U;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ax - dir * 6 * U + bob * dir, ay - 9 * U);
+          ctx.lineTo(ax + dir * 6 * U + bob * dir, ay);
+          ctx.lineTo(ax - dir * 6 * U + bob * dir, ay + 9 * U);
+          ctx.stroke();
+          break;
+        }
+      }
+    } else if (tutStage === 3) {
+      for (const c of pickups) {
+        if (c.kind === 'shield') {
+          const pulse = 1 + Math.sin(timeAlive * 0.18) * 0.18;
+          ctx.strokeStyle = 'rgba(100, 255, 218, 0.85)';
+          ctx.lineWidth = 2.4 * U;
+          ctx.beginPath(); ctx.arc(c.x, c.y, 28 * U * pulse, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   function addScore(rawPts) {
     scoreCarry += rawPts * scoreBoostMult();
     const whole = Math.floor(scoreCarry);
@@ -1363,8 +1565,9 @@
 
   function baseSpeed() { return (H / 800) * (3.6 + Math.min(5.2, distance / 5200)); }
 
-  function startRun() {
+  function startRun(forceTutorial = false) {
     unlockAudio(true);
+    const runTut = forceTutorial === true || !save.tutDone;
     player = newPlayer();
     obstacles = []; pickups = []; particles = []; texts = [];
     score = 0; scoreCarry = 0; combo = 1; comboTimer = 0; runCubes = 0; runCowries = 0;
@@ -1372,19 +1575,30 @@
     distance = 0; zoneIdx = 0; prevZone = 0; zoneFade = 1; zoneFrame = 0; zoneNumber = 1;
     spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
     power = 0; emuTimer = 0; magnetTimer = 0; jollofTimer = 0; invulnTimer = 0;
-    shieldHits = startingShields();
-    nitroTimer = hasAttachment('headstart') ? 180 : 0; // 3s Okada Launch headstart
+    shieldHits = runTut ? 0 : startingShields();
+    nitroTimer = runTut ? 0 : (hasAttachment('headstart') ? 180 : 0); // 3s Okada Launch headstart
     inSecret = false; secretTimer = 0; secretZoneIdx = 0; secretStepT = 0; drunkPopup = null;
     shake = 0; flash = 0; timeAlive = 0; dieSubmitted = false; justPostedName = '';
     speed = baseSpeed();
     mode = 'play';
     show(null);
     hud.classList.remove('hidden');
-    banner(ZONES[0].name, 'Zone 1');
-    if (shieldHits > 0) floatText(player.x, player.y - 38 * U, shieldHits > 1 ? `Shield x${shieldHits} ready!` : 'Shield ready!', '#9bf6ec');
-    if (nitroTimer > 0) {
-      floatText(player.x, player.y - 62 * U, 'OKADA LAUNCH!', '#80f5ff');
-      pickSfx(['p2', 'whoosh2'], 0.58);
+
+    if (runTut) {
+      tutActive = true;
+      tutMoved = 0; tutCollected = 0; tutDodged = 0;
+      tutShieldPicked = false; tutShieldBlocked = false;
+      zoneBanner.classList.remove('show');
+      setTutStage(0);
+    } else {
+      tutActive = false;
+      tutCard.classList.add('hidden');
+      banner(ZONES[0].name, 'Zone 1');
+      if (shieldHits > 0) floatText(player.x, player.y - 38 * U, shieldHits > 1 ? `Shield x${shieldHits} ready!` : 'Shield ready!', '#9bf6ec');
+      if (nitroTimer > 0) {
+        floatText(player.x, player.y - 62 * U, 'OKADA LAUNCH!', '#80f5ff');
+        pickSfx(['p2', 'whoosh2'], 0.58);
+      }
     }
     ensureBgmPlaying();
     tone(440, 'triangle', 0.15, 0.07, 220);
@@ -1546,6 +1760,7 @@
     const dx = (e.clientX - drag.x) * SENS, dy = (e.clientY - drag.y) * SENS;
     player.x += dx; player.y += dy;
     player.vx = dx;
+    if (tutActive) tutMoved += Math.hypot(dx, dy);
     drag.x = e.clientX; drag.y = e.clientY;
     clampPlayer();
   });
@@ -1610,16 +1825,25 @@
     if (keys.arrowright || keys.d) kx += k;
     if (keys.arrowup || keys.w) ky -= k;
     if (keys.arrowdown || keys.s) ky += k;
-    if (kx || ky) { player.x += kx; player.y += ky; player.vx = kx; clampPlayer(); }
+    if (kx || ky) {
+      player.x += kx; player.y += ky; player.vx = kx;
+      if (tutActive) tutMoved += Math.hypot(kx, ky);
+      clampPlayer();
+    }
 
     // tilt follows sideways motion
     player.tilt += (Math.max(-0.6, Math.min(0.6, player.vx * 0.05)) - player.tilt) * 0.25;
     player.vx *= 0.6;
 
     // progression
-    const speedMult = nitroTimer > 0 ? 2.75 : emuTimer > 0 ? 0.5 : 1;
+    let speedMult = nitroTimer > 0 ? 2.75 : emuTimer > 0 ? 0.5 : 1;
+    if (tutActive) {
+      // Gentle Subway-Surfers-style slow-mo assist when a tutorial meteor approaches the player
+      const closeMeteor = tutStage === 2 && obstacles.some((o) => o.y > H * 0.25 && o.y < player.y - 20 * U && Math.abs(o.x - player.x) < 62 * U);
+      speedMult = closeMeteor ? 0.58 : 0.82;
+    }
     distance += (speed / sy);
-    speed = baseSpeed() * speedMult;
+    speed = (tutActive ? (H / 800) * 3.4 : baseSpeed()) * speedMult;
     addScore(combo * (jollofTimer > 0 ? 2 : 1));
     if (jollofTimer === 0 && comboTimer > 0 && --comboTimer === 0) combo = 1;
     if (power > 0) power--;
@@ -1635,7 +1859,9 @@
     if (shake > 0) shake *= 0.88;
     if (flash > 0) flash -= 0.05;
 
-    if (inSecret) {
+    if (tutActive) {
+      stepTutorial();
+    } else if (inSecret) {
       if (--secretStepT <= 0) {
         secretStepT = 175;
         prevZone = secretZoneIdx;
@@ -1687,21 +1913,23 @@
     for (const t of player.trail) { t.y += speed * 0.9; t.life -= 0.055; }
     if (skin.id === 'boli' && Math.random() < 0.4) particles.push({ x: player.x + rand(-6, 6) * U, y: player.y + 10 * U, vx: rand(-0.5, 0.5), vy: speed * 0.5, r: rand(1, 2.4) * U, color: '#ff7a1a', life: 1, decay: 0.03 });
 
-    // spawning (rate climbs with distance)
-    const difficulty = Math.min(1, distance / 30000);
-    if (--spawnT <= 0) {
-      const r = Math.random();
-      if (r < 0.28) spawnZoneHazard(inSecret ? (secretZoneIdx % ZONES.length) : zoneIdx);
-      else if (distance > 2500 && r < 0.4) spawnVortex();
-      else spawnMeteor();
-      spawnT = Math.round(rand(34, 56) * (1 - difficulty * 0.5));
+    // spawning (paused during interactive tutorial so only scripted lessons appear)
+    if (!tutActive) {
+      const difficulty = Math.min(1, distance / 30000);
+      if (--spawnT <= 0) {
+        const r = Math.random();
+        if (r < 0.28) spawnZoneHazard(inSecret ? (secretZoneIdx % ZONES.length) : zoneIdx);
+        else if (distance > 2500 && r < 0.4) spawnVortex();
+        else spawnMeteor();
+        spawnT = Math.round(rand(34, 56) * (1 - difficulty * 0.5));
+      }
+      if (distance > 1800 && --streakT <= 0) {
+        spawnStreak();
+        streakT = Math.round(rand(420, 620) * (1 - difficulty * 0.4));
+        spawnT = Math.max(spawnT, 50); // breathing room around a streak
+      }
+      if (--pickupT <= 0) { spawnPickup(); pickupT = Math.round(rand(30, 60)); }
     }
-    if (distance > 1800 && --streakT <= 0) {
-      spawnStreak();
-      streakT = Math.round(rand(420, 620) * (1 - difficulty * 0.4));
-      spawnT = Math.max(spawnT, 50); // breathing room around a streak
-    }
-    if (--pickupT <= 0) { spawnPickup(); pickupT = Math.round(rand(30, 60)); }
 
     updateObstacles(sy);
     if (mode !== 'play') return;
@@ -1909,7 +2137,19 @@
       floatText(player.x, player.y - 26 * U, msg, '#9bf6ec');
       playSfx('warp1', 0.65);
       buzz([25, 20, 25]);
+      if (tutActive && tutStage === 3) tutShieldBlocked = true;
       if (o.type !== 'streak') obstacles.splice(i, 1);
+      return true;
+    }
+    // Never die during the interactive tutorial — gently bounce and let the player retry the move
+    if (tutActive) {
+      invulnTimer = 50;
+      shake = reducedMotion ? 0 : 5 * U;
+      burst(o.x, o.y, '#ffc23d', 16, 4);
+      floatText(player.x, player.y - 30 * U, 'Slide around it!', '#ffc23d');
+      tone(220, 'triangle', 0.14, 0.06, -60);
+      obstacles.splice(i, 1);
+      if (tutStage === 2 && tutDodged === 0) spawnTutMeteor(player.x);
       return true;
     }
     die(cause);
@@ -1947,11 +2187,13 @@
           if (st.cubeBonusChance && Math.random() < st.cubeBonusChance) gained += 1;
           runCubes += gained;
           save.cubes += gained;
+          if (tutActive) tutCollected++;
           addScore(10 * combo * (jollofTimer > 0 ? 2 : 1));
           burst(c.x, c.y, '#ffc23d', 6, 2.5);
           if (gained > 1) floatText(c.x, c.y - 10, `+${gained} cubes`, '#ffc23d');
         } else if (c.kind === 'cowrie') {
           runCowries++; save.cowries++;
+          if (tutActive) tutCollected += 2;
           addScore(100 * (jollofTimer > 0 ? 2 : 1));
           burst(c.x, c.y, '#fff4e0', 12, 3.5);
           floatText(c.x, c.y - 10, '+1 Cowrie', '#fff4e0');
@@ -1973,6 +2215,7 @@
         } else if (c.kind === 'shield') {
           const cap = maxShields();
           shieldHits = Math.min(cap, shieldHits + 1);
+          if (tutActive) tutShieldPicked = true;
           burst(c.x, c.y, '#2ec4b6', 16, 4);
           floatText(c.x, c.y - 10, shieldHits > 1 ? `Enamel Shield x${shieldHits}!` : 'Enamel Shield!', '#9bf6ec');
           playSfx('warp1', 0.6);
@@ -2097,6 +2340,7 @@
       }
       for (const o of obstacles) drawObstacle(o);
       if (mode !== 'dying' && mode !== 'revive' && mode !== 'over') drawPlayer();
+      if (tutActive) drawTutorialGuide();
     }
 
     for (const q of particles) {
@@ -2717,6 +2961,8 @@
 
   function toTitle() {
     mode = 'title';
+    tutActive = false;
+    tutCard.classList.add('hidden');
     hud.classList.add('hidden');
     powerBar.classList.add('hidden');
     obstacles = []; pickups = []; texts = [];
@@ -2729,12 +2975,14 @@
     if (mode === 'play') {
       mode = 'paused';
       drag = null;
+      tutCard.classList.add('hidden');
       document.getElementById('soundToggle').checked = save.sound;
       document.getElementById('hapticsToggle').checked = save.haptics;
       show('pause');
     } else if (mode === 'paused') {
       mode = 'play';
       show(null);
+      if (tutActive) tutCard.classList.remove('hidden');
       lastT = performance.now();
       if (save.sound) unlockAudio(true);
     }
@@ -2801,6 +3049,9 @@
     document.getElementById('overCubes').textContent = '+' + runCubes.toLocaleString();
     document.getElementById('overCowries').textContent = '+' + runCowries;
     document.getElementById('newBest').classList.toggle('hidden', !(isBest && save.runs > 1));
+    overKitchenTip.classList.toggle('hidden', !(save.runs <= 2 && save.cubes >= 80));
+    tutActive = false;
+    tutCard.classList.add('hidden');
     hud.classList.add('hidden');
     powerBar.classList.add('hidden');
     show('over');
@@ -3832,16 +4083,19 @@
 
   // Buttons
   const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
-  on('startBtn', startRun);
-  on('retryBtn', startRun);
-  on('kitchenStartBtn', startRun);
+  on('startBtn', () => startRun(false));
+  on('retryBtn', () => startRun(false));
+  on('kitchenStartBtn', () => startRun(false));
+  on('tutBtn', () => startRun(true));
+  on('pauseTutBtn', () => startRun(true));
+  on('tutSkipBtn', () => finishTutorial(true));
   on('kitchenBtn', openKitchen);
   on('overKitchenBtn', openKitchen);
   on('kitchenBackBtn', toTitle);
   on('boardBtn', () => openBoard(false));
   on('overBoardBtn', () => openBoard(false));
   on('boardRefreshBtn', () => openBoard(true));
-  on('boardStartBtn', startRun);
+  on('boardStartBtn', () => startRun(false));
   on('boardBackBtn', toTitle);
   on('pauseBtn', togglePause);
   on('resumeBtn', togglePause);
@@ -3944,6 +4198,7 @@
     get skin() { return save.skin; },
     get skinLevel() { return skinLevel(save.skin); },
     get loadout() { return activeLoadout(); },
+    get tutorial() { return { active: tutActive, stage: tutStage, done: save.tutDone }; },
     get bgm() {
       return {
         waveIdx: bgmWaveIdx,
