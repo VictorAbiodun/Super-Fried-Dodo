@@ -1,5 +1,5 @@
 // Super Dodo service worker: cache the game so it opens offline once installed.
-const CACHE = 'super-dodo-v2';
+const CACHE = 'super-dodo-v3';
 const CORE = ['/', '/index.html', '/style.css', '/game.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
@@ -28,8 +28,8 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
-  // Skip API calls and Vercel's own routes (analytics, insights) so they never get cached.
-  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/_vercel/')) return;
+  // Skip API calls, Vercel routes, and audio/range requests (iOS standalone PWA <audio> breaks if SW intercepts Range requests).
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/_vercel/') || url.pathname.startsWith('/sounds/') || req.headers.has('range')) return;
   e.respondWith(
     fetch(req).then((res) => {
       const copy = res.clone();

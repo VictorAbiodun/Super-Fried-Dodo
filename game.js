@@ -551,6 +551,7 @@
     } catch {}
   }
 
+  let bgmPrimed = false;
   function unlockIOSAudio() {
     // Allow audio even when iPhone side Silent/Mute switch is on (iOS 17+)
     try {
@@ -559,20 +560,40 @@
       }
     } catch {}
     const a = audio();
-    if (!a || iosUnlocked) return;
-    iosUnlocked = true;
-    try {
-      if (a.state === 'suspended') a.resume();
-      const b = a.createBuffer(1, 1, 22050);
-      const s = a.createBufferSource();
-      s.buffer = b;
-      s.connect(a.destination);
-      s.start(0);
-    } catch {}
+    if (a && !iosUnlocked) {
+      iosUnlocked = true;
+      try {
+        if (a.state === 'suspended') a.resume();
+        const b = a.createBuffer(1, 1, 22050);
+        const s = a.createBufferSource();
+        s.buffer = b;
+        s.connect(a.destination);
+        s.start(0);
+      } catch {}
+    }
+    // Prime both BGM <audio> decks inside a real tap so iOS standalone PWA never blocks Zone 2 crossfades
+    if (!bgmPrimed && typeof bgmDecks !== 'undefined') {
+      bgmPrimed = true;
+      bgmDecks.forEach((d, idx) => {
+        try {
+          if (!d.src) d.src = '/sounds/' + encodeURIComponent(BGM_FILES[idx]);
+          d.muted = true;
+          const p = d.play();
+          if (p && p.then) {
+            p.then(() => {
+              if (bgmCurIdx < 0 || idx !== bgmActiveDeck) d.pause();
+              d.muted = false;
+            }).catch(() => { d.muted = false; });
+          } else {
+            d.muted = false;
+          }
+        } catch { d.muted = false; }
+      });
+    }
   }
 
-  // Unlock on first touch / pointer / click anywhere on iPhone
-  ['touchstart', 'pointerdown', 'click'].forEach((ev) => {
+  // Unlock on first touch / pointer / click anywhere on iPhone (touchend & click are required in iOS standalone PWA)
+  ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'click'].forEach((ev) => {
     addEventListener(ev, unlockIOSAudio, { passive: true });
   });
   prefetchSfx();
@@ -2071,15 +2092,77 @@
     powerBar.classList.add('hidden');
     show('over');
     submitScore(score);
+    syncProfile();
   }
 
-  // Leaderboard & Username
+  // Leaderboard, Username & Cloud Account Sync
   const usernameInput = document.getElementById('usernameInput');
   usernameInput.value = save.username || '';
+  let restoreTimer = 0;
   usernameInput.addEventListener('input', () => {
     save.username = usernameInput.value.trim().slice(0, 16);
     persist();
+    clearTimeout(restoreTimer);
+    if (save.username.length >= 2) {
+      restoreTimer = setTimeout(() => restoreProfile(save.username), 600);
+    }
   });
+
+  async function syncProfile() {
+    const name = (save.username || '').trim();
+    if (!name) return;
+    try {
+      await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: name,
+          best: save.best,
+          cowries: save.cowries,
+          unlocked: save.unlocked,
+          skin: save.skin,
+          pepperLvl: save.pepperLvl || 0,
+          emuLvl: save.emuLvl || 0,
+          partyLvl: save.partyLvl || 0,
+          runs: save.runs || 0
+        })
+      });
+    } catch {}
+  }
+
+  async function restoreProfile(name) {
+    const clean = (name || '').trim();
+    if (!clean) return;
+    try {
+      const res = await fetch('/api/profile?username=' + encodeURIComponent(clean));
+      if (!res.ok) return;
+      const data = await res.json();
+      const prof = data.profile;
+      if (!prof) return;
+      // Restore cloud progress if local save is empty or behind
+      let changed = false;
+      if ((prof.best || 0) > save.best) { save.best = prof.best; changed = true; }
+      if (save.runs === 0 && (prof.cowries || 0) > save.cowries) { save.cowries = prof.cowries; changed = true; }
+      if (Array.isArray(prof.unlocked)) {
+        for (const id of prof.unlocked) {
+          if (!save.unlocked.includes(id)) { save.unlocked.push(id); changed = true; }
+        }
+      }
+      if (save.runs === 0 && prof.skin && save.unlocked.includes(prof.skin)) {
+        save.skin = prof.skin;
+        changed = true;
+      }
+      if ((prof.pepperLvl || 0) > (save.pepperLvl || 0)) { save.pepperLvl = prof.pepperLvl; changed = true; }
+      if ((prof.emuLvl || 0) > (save.emuLvl || 0)) { save.emuLvl = prof.emuLvl; changed = true; }
+      if ((prof.partyLvl || 0) > (save.partyLvl || 0)) { save.partyLvl = prof.partyLvl; changed = true; }
+      if ((prof.runs || 0) > save.runs) { save.runs = prof.runs; changed = true; }
+      if (changed) {
+        persist();
+        document.getElementById('titleBest').textContent = save.best.toLocaleString();
+        paintPreview(document.getElementById('titleArt'), 'dodo', currentSkin());
+      }
+    } catch {}
+  }
 
   async function submitScore(runScore) {
     const name = (save.username || '').trim();
@@ -2300,6 +2383,7 @@
           save.cowries -= nextCost;
           save[u.key] = lvl + 1;
           persist();
+          syncProfile();
           renderKitchen();
           tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
           buzz(20);
@@ -2367,6 +2451,7 @@
       return;
     }
     persist();
+    syncProfile();
     renderKitchen();
   });
 
