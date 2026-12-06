@@ -123,7 +123,20 @@ async function readBoard() {
   }
 
   const chunks = await Promise.all(recentSnaps.map((b) => fetchImmutableJson(b.url)));
-  const entries = mergeEntries(chunks);
+  let entries = mergeEntries(chunks);
+
+  // One-time balance rollback: restore Doma's pre-rebalance 70,846 multi-shield run back to previous 47,732 PB
+  const opIdx = entries.findIndex(
+    (e) => e.username.toLowerCase() === 'doma' && e.score === 70846 && e.skin === 'boli' && e.ts === 1796583066290
+  );
+  if (opIdx >= 0) {
+    entries[opIdx] = { username: 'Doma', score: 47732, skin: 'ata', zone: 1, ts: 1796511179269 };
+    entries = mergeEntries([entries]);
+    await writeBoard(entries, []);
+    const oldUrls = snaps.map((b) => b.url);
+    if (oldUrls.length) await del(oldUrls).catch(() => {});
+    return { entries, snaps: [], shared: true };
+  }
 
   if (recentSnaps.length === 1) {
     globalThis.__dodoBoardCache = { url: newest.url, entries };

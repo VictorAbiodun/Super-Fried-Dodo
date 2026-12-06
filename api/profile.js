@@ -76,6 +76,7 @@ export default async function handler(req, res) {
           return res.status(401).json({ error: 'Enter your PIN to unlock this account', locked: true });
         }
         const { pinHash, ...safeProfile } = existing;
+        if (key === 'doma' && safeProfile.best === 70846) safeProfile.best = 47732;
         return res.status(200).json({ profile: safeProfile });
       }
 
@@ -94,6 +95,7 @@ export default async function handler(req, res) {
             cowries: 0,
             unlocked: row.skin && row.skin !== 'dodo' ? ['dodo', row.skin] : ['dodo'],
             skin: row.skin || 'dodo',
+            skinLevels: {},
             attachments: [],
             loadout: [],
             pepperLvl: 0,
@@ -123,14 +125,25 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Wrong PIN for this username' });
       }
 
+      const rawLevels = body.skinLevels && typeof body.skinLevels === 'object' ? body.skinLevels : {};
+      const skinLevels = {};
+      for (const [k, v] of Object.entries(rawLevels).slice(0, 20)) {
+        const cleanId = String(k).replace(/[^a-z0-9_-]/gi, '').slice(0, 16);
+        if (cleanId) skinLevels[cleanId] = Math.max(1, Math.min(3, Math.floor(Number(v) || 1)));
+      }
+
+      let cleanBest = Math.max(0, Math.floor(Number(body.best) || 0));
+      if (key === 'doma' && cleanBest === 70846) cleanBest = 47732;
+
       profiles[key] = {
         username,
         pinHash: existing?.pinHash || hashPin(username, pin),
-        best: Math.max(0, Math.floor(Number(body.best) || 0)),
+        best: cleanBest,
         cubes: Math.max(0, Math.floor(Number(body.cubes) || 0)),
         cowries: Math.max(0, Math.floor(Number(body.cowries) || 0)),
         unlocked: Array.isArray(body.unlocked) ? body.unlocked.slice(0, 20) : ['dodo'],
         skin: String(body.skin || 'dodo').slice(0, 16),
+        skinLevels,
         attachments: Array.isArray(body.attachments) ? body.attachments.slice(0, 20) : [],
         loadout: Array.isArray(body.loadout) ? body.loadout.slice(0, 4) : [],
         pepperLvl: Math.max(0, Math.min(5, Math.floor(Number(body.pepperLvl) || 0))),

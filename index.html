@@ -91,9 +91,9 @@
     </div>
   </section>
 
-  <!-- Kitchen (Game Shop UI) -->
-  <section class="screen hidden" id="kitchenScreen">
-    <div class="panel shop-panel">
+  <!-- Kitchen (Brawl-Stars / Arcade Hangar UI) -->
+  <section class="screen screen-hangar hidden" id="kitchenScreen">
+    <div class="hangar-shell">
       <header class="shop-top">
         <button class="icon-btn" id="kitchenBackBtn" aria-label="Back to title">
           <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -105,52 +105,66 @@
         </div>
       </header>
 
-      <div class="shop-tabs shop-tabs-3" role="tablist">
-        <button type="button" class="shop-tab active" id="tabSkins" role="tab" aria-selected="true">Plantains</button>
-        <button type="button" class="shop-tab" id="tabLoadout" role="tab" aria-selected="false">Loadout</button>
-        <button type="button" class="shop-tab" id="tabUpgrades" role="tab" aria-selected="false">Upgrades</button>
-      </div>
-
-      <!-- Tab 1: Hero Showcase + Roster Carousel -->
-      <div id="skinsPane" class="shop-pane">
-        <div class="showcase-stage">
-          <button type="button" class="stage-nav" id="prevSkinBtn" aria-label="Previous plantain">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <div class="stage-center">
-            <span class="stage-tag" id="stageTag">Street Classic</span>
-            <canvas id="stageCanvas" width="300" height="300"></canvas>
-            <div class="stage-pedestal"></div>
+      <div class="hangar-main">
+        <!-- Tab 1: Plantains Hangar (Hero Inspector + 3-Col Grid) -->
+        <div id="skinsPane" class="shop-pane hangar-pane">
+          <div class="hero-bay">
+            <div class="hero-top">
+              <div class="hero-spotlight">
+                <span class="hero-lv-badge" id="stageLvlBadge">Lv. 1</span>
+                <canvas id="stageCanvas" width="240" height="240"></canvas>
+                <div class="hero-pedestal"></div>
+              </div>
+              <div class="hero-meta">
+                <div class="hero-name-row">
+                  <h3 class="stage-name" id="stageName">Golden Dodo</h3>
+                  <span class="slot-pill" id="stageSlots">1 Slot</span>
+                </div>
+                <p class="stage-desc" id="stageDesc">Classic sweet fried plantain.</p>
+                <div class="hero-stat-box">
+                  <div class="hero-stat-cur" id="stagePerk">Balanced flyer</div>
+                  <div class="hero-stat-next" id="stageNextPerk"></div>
+                  <div class="hero-lv-bars" id="stageLvlBars"></div>
+                </div>
+              </div>
+            </div>
+            <div class="hero-actions" id="heroActions">
+              <button type="button" class="btn stage-upgrade hidden" id="stageUpgradeBtn">Upgrade</button>
+              <button type="button" class="btn stage-action" id="stageActionBtn">Equipped</button>
+            </div>
           </div>
-          <button type="button" class="stage-nav" id="nextSkinBtn" aria-label="Next plantain">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+
+          <div class="plantain-grid" id="skinGrid" aria-label="Plantain hangar"></div>
         </div>
 
-        <div class="stage-info">
-          <h3 class="stage-name" id="stageName">Golden Dodo</h3>
-          <p class="stage-desc" id="stageDesc">Classic sweet fried plantain.</p>
-          <div class="stage-perk" id="stagePerk"></div>
-          <button type="button" class="btn stage-action" id="stageActionBtn">Equipped</button>
+        <!-- Tab 2: Race-the-Sun Style Attachments / Loadout -->
+        <div id="loadoutPane" class="shop-pane hangar-pane hidden">
+          <div class="loadout-slots" id="loadoutSlots"></div>
+          <div class="upgrade-list hangar-scroll" id="loadoutList"></div>
         </div>
 
-        <div class="roster-rail" id="skinGrid" aria-label="Plantain roster"></div>
+        <!-- Tab 3: Power-Up Upgrades -->
+        <div id="upgradesPane" class="shop-pane hangar-pane hidden">
+          <div class="upgrade-list hangar-scroll" id="upgradeBox"></div>
+        </div>
       </div>
 
-      <!-- Tab 2: Race-the-Sun Style Attachments / Loadout -->
-      <div id="loadoutPane" class="shop-pane hidden">
-        <div class="loadout-slots" id="loadoutSlots"></div>
-        <div class="upgrade-list loadout-list" id="loadoutList"></div>
-      </div>
-
-      <!-- Tab 3: Power-Up Upgrades -->
-      <div id="upgradesPane" class="shop-pane hidden">
-        <div class="upgrade-list" id="upgradeBox"></div>
-      </div>
-
-      <div class="shop-footer">
-        <button class="btn btn-primary" id="kitchenStartBtn">Start a run</button>
-      </div>
+      <!-- Sticky Bottom Arcade Navigation Dock -->
+      <nav class="hangar-dock" role="tablist" aria-label="Kitchen sections">
+        <button type="button" class="dock-tab active" id="tabSkins" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3c4.2 3.2 6.5 7.2 5.2 12.2C16.2 19 12.5 21 9 20.5c-2.5-.4-3.8-2.4-3-5.2C7 11.4 9 6.6 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <span>Plantains</span>
+        </button>
+        <button type="button" class="dock-tab" id="tabLoadout" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <span>Loadout</span>
+        </button>
+        <button type="button" class="dock-tab" id="tabUpgrades" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19V5m0 0l-5 5m5-5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Upgrades</span>
+        </button>
+        <button type="button" class="dock-play" id="kitchenStartBtn">Play</button>
+      </nav>
     </div>
   </section>
 

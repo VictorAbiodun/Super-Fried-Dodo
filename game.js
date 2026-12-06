@@ -12,6 +12,7 @@
     {
       best: 0, cubes: 0, cowries: 0,
       unlocked: ['dodo'], skin: 'dodo',
+      skinLevels: {},
       attachments: [], loadout: [],
       sound: true, haptics: true, runs: 0,
       username: '', pin: '',
@@ -21,10 +22,16 @@
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
   );
   if (!Array.isArray(save.unlocked)) save.unlocked = ['dodo'];
+  if (!save.skinLevels || typeof save.skinLevels !== 'object') save.skinLevels = {};
   if (!Array.isArray(save.attachments)) save.attachments = [];
   if (!Array.isArray(save.loadout)) save.loadout = [];
   save.cubes = Math.max(0, Math.floor(Number(save.cubes) || 0));
   save.cowries = Math.max(0, Math.floor(Number(save.cowries) || 0));
+  // One-time rollback of Doma's pre-rebalance 70,846 multi-shield score back to 47,732
+  if ((save.username || '').trim().toLowerCase() === 'doma' && save.best === 70846) {
+    save.best = 47732;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  }
 
   // Everyday Power-Up upgrades are bought with Dodo Cubes (Coins)
   const PEPPER_COSTS = [120, 260, 480, 800, 1250];
@@ -38,111 +45,191 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------------------------------------------------------------------------
-  // Content: 9 Playable Plantain Ships (Signature Perks + Attachment Slots)
+  // Content: 9 Upgradeable Plantain Ships (Lv. 1 -> Lv. 3 Balanced Progression)
   // ---------------------------------------------------------------------------
   const SKINS = [
     {
       id: 'dodo', name: 'Golden Dodo', tag: 'Street Classic',
       desc: 'Classic sweet fried plantain.',
-      cost: 0, currency: 'cubes', slots: 1,
-      perkLabel: '+10% bonus Dodo Cubes chance',
-      cubeBonusChance: 0.1,
+      cost: 0, currency: 'cubes',
+      levels: [
+        { slots: 1, label: 'Balanced street flyer' },
+        { slots: 1, cubeBonusChance: 0.1, label: '+10% bonus Dodo Cube chance' },
+        { slots: 1, cubeBonusChance: 0.2, label: '+20% bonus Dodo Cube chance' }
+      ],
+      upCosts: [
+        { cost: 250, currency: 'cubes' },
+        { cost: 600, currency: 'cubes' }
+      ],
       core: '#ffe27a', mid: '#f5a524', rim: '#8a3a0a', trail: '#ffc23d', spots: 'rgba(150,60,8,0.55)'
     },
     {
       id: 'boli', name: 'Roasted Boli', tag: 'Smoky Charcoal',
       desc: 'Charcoal-grilled crescent, leaves embers.',
-      cost: 150, currency: 'cubes', slots: 1,
-      perkLabel: 'Multi-Shield: stack up to 3 Shields',
-      maxShields: 3,
+      cost: 180, currency: 'cubes',
+      levels: [
+        { maxShields: 1, slots: 1, label: 'Shield cap: 1 (upgrade to stack Shields)' },
+        { maxShields: 2, slots: 1, label: 'Multi-Shield: carry up to 2 Shields' },
+        { maxShields: 3, slots: 1, label: 'Multi-Shield: carry up to 3 Shields' }
+      ],
+      upCosts: [
+        { cost: 450, currency: 'cubes' },
+        { cost: 950, currency: 'cubes' }
+      ],
       core: '#f7cf7a', mid: '#cf7f2e', rim: '#3a1808', trail: '#ff6a1a', spots: 'rgba(30,12,4,0.7)', grill: true
     },
     {
       id: 'kpekere', name: 'Kpekere Chip', tag: 'Crispy Chip',
       desc: 'Thin, crunchy wavy-cut plantain chip.',
-      cost: 300, currency: 'cubes', slots: 1,
-      perkLabel: 'Razor Thin: 20% smaller hazard hitbox',
-      hitboxScale: 0.8,
+      cost: 320, currency: 'cubes',
+      levels: [
+        { hitboxScale: 0.92, slots: 1, label: 'Razor Thin: 8% smaller hitbox' },
+        { hitboxScale: 0.86, slots: 1, label: 'Razor Thin: 14% smaller hitbox' },
+        { hitboxScale: 0.80, slots: 1, label: 'Razor Thin: 20% smaller hitbox' }
+      ],
+      upCosts: [
+        { cost: 420, currency: 'cubes' },
+        { cost: 850, currency: 'cubes' }
+      ],
       core: '#fff3b8', mid: '#f0cf5e', rim: '#b27b1c', trail: '#fff07a', spots: 'rgba(170,110,20,0.45)', thin: true
     },
     {
       id: 'zobo', name: 'Zobo Glazed', tag: 'Hibiscus Glaze',
       desc: 'Glossy crimson hibiscus glaze & red trail.',
-      cost: 500, currency: 'cubes', slots: 1,
-      perkLabel: 'Sweet Pull: built-in passive Cube magnet',
-      magnetR: 115,
+      cost: 500, currency: 'cubes',
+      levels: [
+        { magnetR: 65, slots: 1, label: 'Sweet Pull: light Cube magnet' },
+        { magnetR: 95, slots: 1, label: 'Sweet Pull: medium Cube magnet' },
+        { magnetR: 130, slots: 1, label: 'Sweet Pull: strong Cube magnet' }
+      ],
+      upCosts: [
+        { cost: 500, currency: 'cubes' },
+        { cost: 950, currency: 'cubes' }
+      ],
       core: '#ffcf86', mid: '#e0673a', rim: '#7a0f24', trail: '#e5383b', spots: 'rgba(120,10,30,0.55)', glaze: true
     },
     {
       id: 'eagles', name: 'Green-White-Green', tag: 'Match Day',
       desc: 'Match-day dodo trimmed in national colours.',
-      cost: 800, currency: 'cubes', slots: 2,
-      perkLabel: 'Match-Day Combo: +50% combo duration',
-      comboMult: 1.5,
+      cost: 750, currency: 'cubes',
+      levels: [
+        { comboMult: 1.2, slots: 1, label: '+20% near-miss combo time' },
+        { comboMult: 1.4, slots: 1, label: '+40% near-miss combo time' },
+        { comboMult: 1.6, slots: 2, label: '+60% combo time & 2 Loadout Slots' }
+      ],
+      upCosts: [
+        { cost: 550, currency: 'cubes' },
+        { cost: 1000, currency: 'cubes' }
+      ],
       core: '#ffe27a', mid: '#f5a524', rim: '#0b6b3a', trail: '#1fa15a', spots: 'rgba(150,60,8,0.5)', flag: true
     },
     {
       id: 'ata', name: 'Ata Rodo Dodo', tag: 'Pepper Sauce',
       desc: 'Tossed in fiery scotch-bonnet sauce.',
-      cost: 1200, currency: 'cubes', slots: 2,
-      perkLabel: 'Extra Spice: +3s Pepper & +50% smash pts',
-      pepperBonus: 180, smashMult: 1.5,
+      cost: 1100, currency: 'cubes',
+      levels: [
+        { pepperBonus: 90, smashMult: 1.15, slots: 1, label: '+1.5s Pepper & +15% smash pts' },
+        { pepperBonus: 150, smashMult: 1.3, slots: 1, label: '+2.5s Pepper & +30% smash pts' },
+        { pepperBonus: 240, smashMult: 1.5, slots: 2, label: '+4s Pepper, +50% smash & 2 Slots' }
+      ],
+      upCosts: [
+        { cost: 650, currency: 'cubes' },
+        { cost: 1200, currency: 'cubes' }
+      ],
       core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true
     },
     {
       id: 'ikire', name: 'Dodo Ikire', tag: 'Osun Delicacy',
       desc: 'Deeply caramelized over-ripe spicy dodo.',
-      cost: 15, currency: 'cowries', slots: 2,
-      perkLabel: 'Street Hustle: 2x Dodo Cubes collected',
-      cubeMult: 2,
+      cost: 12, currency: 'cowries',
+      levels: [
+        { cubeBonusChance: 0.25, slots: 1, label: '+25% bonus Dodo Cube chance' },
+        { cubeBonusChance: 0.55, slots: 1, label: '+55% bonus Dodo Cube chance' },
+        { cubeMult: 2, slots: 2, label: '2x Dodo Cubes & 2 Loadout Slots' }
+      ],
+      upCosts: [
+        { cost: 700, currency: 'cubes' },
+        { cost: 12, currency: 'cowries' }
+      ],
       core: '#ffbe55', mid: '#b84a0c', rim: '#2b0d02', trail: '#ff7a1a', spots: 'rgba(40,10,2,0.8)'
     },
     {
       id: 'gizdodo', name: 'Gizdodo', tag: 'Party Legend',
       desc: 'Small-chops favourite in rich pepper glaze.',
-      cost: 25, currency: 'cowries', slots: 2,
-      perkLabel: 'Party Fever: Start shielded & +25% score',
-      startShield: 1, scoreMult: 1.25,
+      cost: 20, currency: 'cowries',
+      levels: [
+        { scoreMult: 1.08, slots: 1, label: '+8% score multiplier' },
+        { scoreMult: 1.14, slots: 1, label: '+14% score multiplier' },
+        { startShield: 1, scoreMult: 1.18, slots: 2, label: 'Start shielded, +18% score & 2 Slots' }
+      ],
+      upCosts: [
+        { cost: 850, currency: 'cubes' },
+        { cost: 16, currency: 'cowries' }
+      ],
       core: '#ffd166', mid: '#d94814', rim: '#611008', trail: '#ff4d2e', spots: 'rgba(130,20,10,0.75)', glaze: true
     },
     {
       id: 'frittata', name: 'Plantain Frittata', tag: 'Brunch Crown',
       desc: 'Baked golden slice crowned with bell peppers.',
-      cost: 40, currency: 'cowries', slots: 2,
-      perkLabel: 'Royal Cruiser: 2 Shields + Magnet + 35% pts',
-      maxShields: 2, magnetR: 95, scoreMult: 1.35,
+      cost: 32, currency: 'cowries',
+      levels: [
+        { maxShields: 1, scoreMult: 1.10, slots: 2, label: '+10% score & 2 Loadout Slots' },
+        { maxShields: 1, magnetR: 80, scoreMult: 1.15, slots: 2, label: 'Magnet + 15% score & 2 Slots' },
+        { maxShields: 2, magnetR: 95, scoreMult: 1.20, slots: 2, label: 'Carry 2 Shields, Magnet & +20% score' }
+      ],
+      upCosts: [
+        { cost: 1000, currency: 'cubes' },
+        { cost: 20, currency: 'cowries' }
+      ],
       core: '#fff2a6', mid: '#f2b705', rim: '#218344', trail: '#ffe066', spots: 'rgba(220,45,35,0.7)'
     }
   ];
 
-  // Race-the-Sun style modular attachments snapped into each Plantain's Loadout Slots
+  // Race-the-Sun style modular attachments (custom game SVG & Cowrie art — zero emojis)
   const ATTACHMENTS = [
-    { id: 'shield_bay', name: 'Shield Bay', glyph: '🛡️', desc: '+1 Max Enamel Shield capacity', cost: 250, currency: 'cubes' },
-    { id: 'cube_magnet', name: 'Garri Pull', glyph: '🧲', desc: 'Passive magnet pulls nearby Cubes & Cowries', cost: 320, currency: 'cubes' },
-    { id: 'score_boost', name: 'Jollof Turbo', glyph: '🔥', desc: '+25% score bonus on every run', cost: 450, currency: 'cubes' },
-    { id: 'start_shield', name: 'Leaf Armor', glyph: '🍃', desc: 'Start every run with 1 Enamel Shield', cost: 8, currency: 'cowries' },
-    { id: 'headstart', name: 'Okada Launch', glyph: '⚡', desc: '3.5s invincible Nitro boost at run start', cost: 12, currency: 'cowries' },
-    { id: 'cowrie_luck', name: 'Cowrie Sense', glyph: '🐚', desc: '2x Cowrie drop chance during runs', cost: 18, currency: 'cowries' }
+    { id: 'shield_bay', name: 'Shield Bay', svgKey: 'shield', desc: '+1 Max Shield capacity (up to 3 max)', cost: 600, currency: 'cubes' },
+    { id: 'cube_magnet', name: 'Garri Pull', svgKey: 'magnet', desc: 'Passive magnet pulls nearby Cubes & Cowries', cost: 350, currency: 'cubes' },
+    { id: 'score_boost', name: 'Jollof Turbo', svgKey: 'jollof', desc: '+12% score bonus on every run', cost: 550, currency: 'cubes' },
+    { id: 'start_shield', name: 'Leaf Armor', svgKey: 'shielded', desc: 'Start every run with 1 Enamel Shield', cost: 10, currency: 'cowries' },
+    { id: 'headstart', name: 'Okada Launch', svgKey: 'nitro', desc: '3s invincible Nitro boost at run start', cost: 14, currency: 'cowries' },
+    { id: 'cowrie_luck', name: 'Cowrie Sense', curIcon: 'cowries', desc: '+60% Cowrie drop chance during runs', cost: 18, currency: 'cowries' }
   ];
 
+  function skinLevel(id) {
+    return Math.max(1, Math.min(3, Math.floor(Number((save.skinLevels && save.skinLevels[id]) || 1))));
+  }
+  function skinStats(s, lvlOverride) {
+    const lvl = lvlOverride || skinLevel(s.id);
+    const tier = s.levels[Math.min(s.levels.length - 1, Math.max(0, lvl - 1))];
+    return { lvl, ...tier };
+  }
   function activeLoadout() {
-    const s = currentSkin();
-    return (save.loadout || []).filter((id) => save.attachments.includes(id)).slice(0, s.slots || 1);
+    const st = skinStats(currentSkin());
+    return (save.loadout || []).filter((id) => save.attachments.includes(id)).slice(0, st.slots || 1);
   }
   function hasAttachment(id) { return activeLoadout().includes(id); }
-  function maxShields() { return (currentSkin().maxShields || 1) + (hasAttachment('shield_bay') ? 1 : 0); }
-  function passiveMagnetR() { return ((currentSkin().magnetR || 0) + (hasAttachment('cube_magnet') ? 110 : 0)) * U; }
-  function scoreBoostMult() { return (currentSkin().scoreMult || 1) + (hasAttachment('score_boost') ? 0.25 : 0); }
-  function comboDuration() { return Math.round(200 * (currentSkin().comboMult || 1)); }
-  function startingShields() { return Math.min(maxShields(), (currentSkin().startShield || 0) + (hasAttachment('start_shield') ? 1 : 0)); }
-  function pepperRunMax() { return pepperMax() + (currentSkin().pepperBonus || 0); }
+  function maxShields() {
+    const st = skinStats(currentSkin());
+    return Math.min(3, (st.maxShields || 1) + (hasAttachment('shield_bay') ? 1 : 0));
+  }
+  function passiveMagnetR() {
+    const st = skinStats(currentSkin());
+    return ((st.magnetR || 0) + (hasAttachment('cube_magnet') ? 95 : 0)) * U;
+  }
+  function scoreBoostMult() {
+    const st = skinStats(currentSkin());
+    return (st.scoreMult || 1) + (hasAttachment('score_boost') ? 0.12 : 0);
+  }
+  function comboDuration() { return Math.round(200 * (skinStats(currentSkin()).comboMult || 1)); }
+  function startingShields() {
+    const st = skinStats(currentSkin());
+    return Math.min(maxShields(), (st.startShield || 0) + (hasAttachment('start_shield') ? 1 : 0));
+  }
+  function pepperRunMax() { return pepperMax() + (skinStats(currentSkin()).pepperBonus || 0); }
   function walletOf(cur) { return cur === 'cowries' ? save.cowries : save.cubes; }
   function spendCurrency(cur, amt) {
     if (cur === 'cowries') save.cowries = Math.max(0, save.cowries - amt);
     else save.cubes = Math.max(0, save.cubes - amt);
-  }
-  function fmtPrice(cost, cur) {
-    return `${cost.toLocaleString()} ${cur === 'cowries' ? (cost === 1 ? 'Cowrie' : 'Cowries') : 'Cubes'}`;
   }
 
   const ZONES = [
@@ -503,6 +590,7 @@
     suya2: 'Suya 2.svg'
   };
   const skinThumbCache = {};
+  const curThumbCache = {};
   const thumbCnv = document.createElement('canvas');
   thumbCnv.width = thumbCnv.height = 96;
 
@@ -513,6 +601,24 @@
     const url = thumbCnv.toDataURL('image/png');
     skinThumbCache[skin.id] = url;
     return url;
+  }
+
+  function getCurrencyThumb(cur) {
+    const key = cur === 'cowries' ? 'cowries' : 'cubes';
+    if (curThumbCache[key]) return curThumbCache[key];
+    paintPreview(thumbCnv, key === 'cowries' ? 'cowrie' : 'bite');
+    curThumbCache[key] = thumbCnv.toDataURL('image/png');
+    return curThumbCache[key];
+  }
+
+  function priceHtml(cost, cur) {
+    const src = getCurrencyThumb(cur);
+    return `<span class="price-inline"><img class="cur-ic" src="${src}" alt="" /><span>${Number(cost).toLocaleString()}</span></span>`;
+  }
+
+  function getAttachmentIcon(att) {
+    if (att.svgKey && SVG_FILES[att.svgKey]) return '/' + encodeURIComponent(SVG_FILES[att.svgKey]);
+    return getCurrencyThumb(att.curIcon || 'cubes');
   }
 
   const svgImgs = {};
@@ -1226,7 +1332,7 @@
   let score = 0, scoreCarry = 0, combo = 1, comboTimer = 0, runCubes = 0, runCowries = 0;
   let revivesUsed = 0, reviveTimer = 0;
   const REVIVE_FRAMES = 5 * 60; // 5-second Save Me countdown
-  const reviveCost = () => Math.pow(2, revivesUsed); // 1 -> 2 -> 4 Cowries
+  const reviveCost = () => (revivesUsed === 0 ? 1 : 3); // Balanced: max 2 revives per run (1 -> 3 Cowries)
   const ZONE_FRAMES = 80 * 60; // 1 minute 20 seconds per zone & song at 60 Hz
   let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1, zoneFrame = 0, zoneNumber = 1;
   let spawnT = 0, pickupT = 0, streakT = 0, wormholeT = 0;
@@ -1267,7 +1373,7 @@
     spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
     power = 0; emuTimer = 0; magnetTimer = 0; jollofTimer = 0; invulnTimer = 0;
     shieldHits = startingShields();
-    nitroTimer = hasAttachment('headstart') ? 210 : 0; // 3.5s Okada Launch headstart
+    nitroTimer = hasAttachment('headstart') ? 180 : 0; // 3s Okada Launch headstart
     inSecret = false; secretTimer = 0; secretZoneIdx = 0; secretStepT = 0; drunkPopup = null;
     shake = 0; flash = 0; timeAlive = 0; dieSubmitted = false; justPostedName = '';
     speed = baseSpeed();
@@ -1377,7 +1483,7 @@
   function spawnPickup() {
     const roll = Math.random();
     const capShields = maxShields();
-    const cowrieThreshold = hasAttachment('cowrie_luck') ? 0.74 : 0.79; // Cowries are rare like Subway Surfers Keys
+    const cowrieThreshold = hasAttachment('cowrie_luck') ? 0.76 : 0.79; // Cowries stay rare like Keys
     let kind = 'bite';
     if (roll > 0.965 && nitroTimer === 0) kind = 'nitro';
     else if (roll > 0.94 && power === 0) kind = 'pepper';
@@ -1621,7 +1727,7 @@
 
   function updateObstacles(sy) {
     const p = player;
-    const pr = p.r * (currentSkin().hitboxScale || 1);
+    const pr = p.r * (skinStats(currentSkin()).hitboxScale || 1);
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
 
@@ -1783,7 +1889,7 @@
   }
 
   function hitHazard(o, i, cause) {
-    const smMult = currentSkin().smashMult || 1;
+    const smMult = skinStats(currentSkin()).smashMult || 1;
     if (nitroTimer > 0) {
       smash(o, i, o.x, o.y, Math.round(150 * smMult), '#00d4ff');
       return true;
@@ -1825,7 +1931,7 @@
     const p = player;
     const baseMag = passiveMagnetR();
     const magnetR = magnetTimer > 0 ? Math.max(W, H) : Math.max(baseMag, power > 0 ? 120 * U : 0);
-    const skin = currentSkin();
+    const st = skinStats(currentSkin());
     for (let i = pickups.length - 1; i >= 0; i--) {
       const c = pickups[i];
       c.y += speed * 0.95;
@@ -1837,8 +1943,8 @@
       }
       if (d < p.r + 14 * U) {
         if (c.kind === 'bite') {
-          let gained = skin.cubeMult || 1;
-          if (skin.cubeBonusChance && Math.random() < skin.cubeBonusChance) gained += 1;
+          let gained = st.cubeMult || 1;
+          if (st.cubeBonusChance && Math.random() < st.cubeBonusChance) gained += 1;
           runCubes += gained;
           save.cubes += gained;
           addScore(10 * combo * (jollofTimer > 0 ? 2 : 1));
@@ -1909,7 +2015,7 @@
   }
 
   function canOfferRevive() {
-    return revivesUsed < 3 && save.cowries >= reviveCost();
+    return revivesUsed < 2 && save.cowries >= reviveCost();
   }
 
   function die(cause) {
@@ -2868,6 +2974,7 @@
           cowries: save.cowries,
           unlocked: save.unlocked,
           skin: save.skin,
+          skinLevels: save.skinLevels,
           attachments: save.attachments,
           loadout: save.loadout,
           pepperLvl: save.pepperLvl || 0,
@@ -2897,6 +3004,12 @@
       if (Array.isArray(prof.unlocked)) {
         for (const id of prof.unlocked) {
           if (!save.unlocked.includes(id)) { save.unlocked.push(id); changed = true; }
+        }
+      }
+      if (prof.skinLevels && typeof prof.skinLevels === 'object') {
+        for (const [id, lv] of Object.entries(prof.skinLevels)) {
+          const cleanLv = Math.max(1, Math.min(3, Math.floor(Number(lv) || 1)));
+          if (cleanLv > (save.skinLevels[id] || 1)) { save.skinLevels[id] = cleanLv; changed = true; }
         }
       }
       if (Array.isArray(prof.attachments)) {
@@ -3286,16 +3399,20 @@
     }
   }
 
-  // Kitchen (Arcade Showcase Shop + Race-the-Sun Loadout + Power-Up Upgrades)
+  // Kitchen (Full-Viewport Arcade Hangar + Lv.1-3 Ship Upgrades + Race-the-Sun Loadout)
   const upgradeBox = document.getElementById('upgradeBox');
   const loadoutSlotsEl = document.getElementById('loadoutSlots');
   const loadoutListEl = document.getElementById('loadoutList');
   const skinGrid = document.getElementById('skinGrid');
   const stageCanvas = document.getElementById('stageCanvas');
-  const stageTag = document.getElementById('stageTag');
+  const stageLvlBadge = document.getElementById('stageLvlBadge');
   const stageName = document.getElementById('stageName');
+  const stageSlots = document.getElementById('stageSlots');
   const stageDesc = document.getElementById('stageDesc');
   const stagePerk = document.getElementById('stagePerk');
+  const stageNextPerk = document.getElementById('stageNextPerk');
+  const stageLvlBars = document.getElementById('stageLvlBars');
+  const stageUpgradeBtn = document.getElementById('stageUpgradeBtn');
   const stageActionBtn = document.getElementById('stageActionBtn');
   const tabSkins = document.getElementById('tabSkins');
   const tabLoadout = document.getElementById('tabLoadout');
@@ -3329,7 +3446,6 @@
     const bob = Math.sin(t) * S * 0.032;
     const tilt = Math.sin(t * 0.7) * 0.1;
 
-    // Ambient sparkles around the showcase stage
     g.save();
     for (let i = 0; i < 6; i++) {
       const a = i * (Math.PI / 3) + t * 0.35;
@@ -3357,48 +3473,73 @@
     const s = SKINS[previewIdx] || SKINS[0];
     const owned = save.unlocked.includes(s.id);
     const equipped = save.skin === s.id;
+    const lvl = skinLevel(s.id);
+    const st = skinStats(s, lvl);
+    const nextTier = lvl < 3 ? skinStats(s, lvl + 1) : null;
+    const upCost = lvl < 3 ? s.upCosts[lvl - 1] : null;
     const cur = s.currency || 'cubes';
     const bal = walletOf(cur);
-    stageTag.textContent = s.tag || 'Plantain';
+
+    stageLvlBadge.textContent = owned ? `Lv. ${lvl}/3` : 'Locked';
     stageName.textContent = s.name;
+    stageSlots.textContent = `${st.slots || 1} ${(st.slots || 1) === 1 ? 'Slot' : 'Slots'}`;
     stageDesc.textContent = s.desc;
-    stagePerk.innerHTML = `<span>${s.perkLabel}</span><span class="slot-pill">${s.slots || 1} ${(s.slots || 1) === 1 ? 'Slot' : 'Slots'}</span>`;
+    stagePerk.textContent = st.label;
+    stageNextPerk.textContent = nextTier ? `Lv.${lvl + 1}: ${nextTier.label}` : 'Max level reached';
+    stageLvlBars.innerHTML = [1, 2, 3].map((n) =>
+      `<span class="hero-lv-seg${owned && n <= lvl ? (lvl === 3 ? ' maxed' : ' filled') : ''}"></span>`
+    ).join('');
     stageCanvas.classList.toggle('locked', !owned);
 
+    // Upgrade button (shown when owned so players upgrade Plantains Lv.1 -> Lv.2 -> Lv.3)
+    stageUpgradeBtn.className = 'btn stage-upgrade';
+    if (!owned) {
+      stageUpgradeBtn.classList.add('hidden');
+    } else if (!upCost) {
+      stageUpgradeBtn.classList.add('maxed');
+      stageUpgradeBtn.textContent = 'Maxed';
+    } else {
+      const upBal = walletOf(upCost.currency);
+      if (upBal < upCost.cost) stageUpgradeBtn.classList.add('cant-afford');
+      stageUpgradeBtn.innerHTML = `<span>Lv.${lvl + 1}</span>${priceHtml(upCost.cost, upCost.currency)}`;
+    }
+
+    // Equip / Unlock button
     stageActionBtn.className = 'btn stage-action';
     if (equipped) {
       stageActionBtn.classList.add('is-equipped');
-      stageActionBtn.textContent = 'Equipped ✓';
+      stageActionBtn.textContent = 'Equipped';
     } else if (owned) {
       stageActionBtn.classList.add('is-equip');
-      stageActionBtn.textContent = `Equip ${s.name}`;
-    } else if (bal >= s.cost) {
-      stageActionBtn.classList.add('is-unlock');
-      stageActionBtn.textContent = `Unlock · ${fmtPrice(s.cost, cur)}`;
+      stageActionBtn.textContent = 'Equip';
     } else {
-      stageActionBtn.classList.add('is-unlock', 'cant-afford');
-      stageActionBtn.textContent = `Unlock · ${fmtPrice(s.cost, cur)} (Need ${(s.cost - bal).toLocaleString()})`;
+      stageActionBtn.classList.add('is-unlock');
+      if (bal < s.cost) stageActionBtn.classList.add('cant-afford');
+      stageActionBtn.innerHTML = `<span>Unlock</span>${priceHtml(s.cost, cur)}`;
     }
     drawStagePreview(performance.now());
   }
 
   function renderLoadout() {
     const ship = currentSkin();
-    const slotCap = ship.slots || 1;
+    const st = skinStats(ship);
+    const slotCap = st.slots || 1;
     const equippedIds = activeLoadout();
 
-    // Header showing equipped Plantain Ship, its built-in perk, and snapped attachments
     const slotChips = Array.from({ length: slotCap }, (_, i) => {
       const aid = equippedIds[i];
       const att = aid ? ATTACHMENTS.find((a) => a.id === aid) : null;
-      return `<div class="slot-chip${att ? ' filled' : ''}">${att ? `${att.glyph} ${att.name}` : `Slot ${i + 1} · Empty`}</div>`;
+      if (att) {
+        return `<div class="slot-chip filled"><img class="slot-chip-ic" src="${getAttachmentIcon(att)}" alt="" /><span>${att.name}</span></div>`;
+      }
+      return `<div class="slot-chip">Slot ${i + 1} empty</div>`;
     }).join('');
     loadoutSlotsEl.innerHTML = `
       <div class="loadout-head">
-        <span class="loadout-ship-name">${ship.name}</span>
+        <span class="loadout-ship-name">${ship.name} · Lv.${st.lvl}</span>
         <span class="loadout-slot-count">${equippedIds.length}/${slotCap} ${slotCap === 1 ? 'Slot' : 'Slots'}</span>
       </div>
-      <div class="loadout-ship-perk">Ship Perk: ${ship.perkLabel}</div>
+      <div class="loadout-ship-perk">${st.label}</div>
       <div class="slot-chips">${slotChips}</div>
     `;
 
@@ -3412,9 +3553,13 @@
       card.className = 'upgrade-card'
         + (equipped ? ' is-equipped' : owned ? ' is-owned' : bal < att.cost ? ' cant-afford' : '');
 
-      const glyph = document.createElement('div');
-      glyph.className = 'attach-glyph';
-      glyph.textContent = att.glyph;
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'upgrade-icon-box';
+      const iconImg = document.createElement('img');
+      iconImg.className = 'upgrade-icon';
+      iconImg.src = getAttachmentIcon(att);
+      iconImg.alt = '';
+      iconWrap.appendChild(iconImg);
 
       const body = document.createElement('div');
       body.className = 'upgrade-body';
@@ -3425,9 +3570,11 @@
 
       const costEl = document.createElement('div');
       costEl.className = 'upgrade-cost' + (!owned && att.currency === 'cowries' ? ' cowrie-cost' : '');
-      costEl.textContent = equipped ? 'Equipped ✓' : owned ? 'Equip' : fmtPrice(att.cost, att.currency);
+      if (equipped) costEl.textContent = 'Equipped';
+      else if (owned) costEl.textContent = 'Equip';
+      else costEl.innerHTML = priceHtml(att.cost, att.currency);
 
-      card.append(glyph, body, costEl);
+      card.append(iconWrap, body, costEl);
       card.addEventListener('click', () => {
         if (owned) {
           let curList = activeLoadout();
@@ -3505,24 +3652,27 @@
       card.type = 'button';
       card.className = 'upgrade-card' + (maxed ? ' maxed' : save.cubes < nextCost ? ' cant-afford' : '');
 
-      let iconEl;
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'upgrade-icon-box';
       if (u.iconSvg) {
-        iconEl = document.createElement('img');
+        const iconEl = document.createElement('img');
         iconEl.className = 'upgrade-icon';
         iconEl.src = '/' + encodeURIComponent(u.iconSvg);
         iconEl.alt = '';
+        iconWrap.appendChild(iconEl);
       } else {
-        iconEl = document.createElement('canvas');
+        const iconEl = document.createElement('canvas');
         iconEl.width = iconEl.height = 80;
         iconEl.className = 'upgrade-icon';
         drawPepper(iconEl.getContext('2d'), 40, 40, 26);
+        iconWrap.appendChild(iconEl);
       }
 
       const pips = Array.from({ length: u.costs.length }, (_, i) =>
         `<span class="upgrade-pip${i < lvl ? ' filled' : ''}"></span>`
       ).join('');
 
-      const nextTxt = maxed ? `${u.curS}s (Maxed)` : `${u.curS}s -> ${Math.round(u.curS + u.stepS)}s`;
+      const nextTxt = maxed ? `${u.curS}s (Maxed)` : `${u.curS}s to ${Math.round(u.curS + u.stepS)}s`;
       const body = document.createElement('div');
       body.className = 'upgrade-body';
       body.innerHTML = `
@@ -3533,9 +3683,10 @@
 
       const costEl = document.createElement('div');
       costEl.className = 'upgrade-cost';
-      costEl.textContent = maxed ? 'Maxed' : `${nextCost.toLocaleString()} Cubes`;
+      if (maxed) costEl.textContent = 'Maxed';
+      else costEl.innerHTML = priceHtml(nextCost, 'cubes');
 
-      card.append(iconEl, body, costEl);
+      card.append(iconWrap, body, costEl);
       card.addEventListener('click', () => {
         if (maxed) return;
         if (save.cubes >= nextCost) {
@@ -3562,13 +3713,15 @@
     renderLoadout();
     renderUpgrades();
 
-    skinGrid.innerHTML = '';
+    const frag = document.createDocumentFragment();
     SKINS.forEach((s, idx) => {
       const owned = save.unlocked.includes(s.id);
       const equipped = save.skin === s.id;
       const isPrev = idx === previewIdx;
       const cur = s.currency || 'cubes';
       const bal = walletOf(cur);
+      const lvl = skinLevel(s.id);
+
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'skin-card'
@@ -3576,23 +3729,67 @@
         + (equipped ? ' equipped' : '')
         + (owned ? '' : ' locked')
         + (!owned && bal < s.cost ? ' cant-afford' : '');
-      const cnv = document.createElement('canvas');
-      cnv.width = cnv.height = 112;
-      paintPreview(cnv, 'dodo', s);
-      card.appendChild(cnv);
-      const badge = equipped ? 'Equipped' : owned ? 'Owned' : (cur === 'cowries' ? `🐚${s.cost}` : `${s.cost}`);
-      card.insertAdjacentHTML('beforeend', `<span class="skin-badge">${badge}</span>`);
+
+      if (equipped) {
+        const dot = document.createElement('span');
+        dot.className = 'skin-equipped-dot';
+        card.appendChild(dot);
+      }
+
+      const img = document.createElement('img');
+      img.className = 'skin-thumb';
+      img.src = getSkinThumb(s.id);
+      img.alt = '';
+      card.appendChild(img);
+
+      const nm = document.createElement('span');
+      nm.className = 'skin-card-name';
+      nm.textContent = s.name;
+      card.appendChild(nm);
+
+      const sub = document.createElement('span');
+      sub.className = 'skin-card-sub';
+      if (owned) {
+        sub.innerHTML = `<span class="skin-pips">${[1, 2, 3].map((n) => `<span class="skin-pip${n <= lvl ? ' on' : ''}"></span>`).join('')}</span>`;
+      } else {
+        sub.innerHTML = priceHtml(s.cost, cur);
+      }
+      card.appendChild(sub);
+
       card.addEventListener('click', () => {
         previewIdx = idx;
         tone(540, 'sine', 0.06, 0.04);
         renderKitchen();
-        card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       });
-      skinGrid.appendChild(card);
+      frag.appendChild(card);
     });
+    skinGrid.innerHTML = '';
+    skinGrid.appendChild(frag);
 
     updateStageMeta();
   }
+
+  stageUpgradeBtn.addEventListener('click', () => {
+    const s = SKINS[previewIdx] || SKINS[0];
+    if (!save.unlocked.includes(s.id)) return;
+    const lvl = skinLevel(s.id);
+    if (lvl >= 3) return;
+    const up = s.upCosts[lvl - 1];
+    if (!up) return;
+    if (walletOf(up.currency) >= up.cost) {
+      spendCurrency(up.currency, up.cost);
+      save.skinLevels[s.id] = lvl + 1;
+      persist();
+      syncProfile();
+      renderKitchen();
+      tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
+      buzz(20);
+    } else {
+      stageUpgradeBtn.classList.remove('shake'); void stageUpgradeBtn.offsetWidth; stageUpgradeBtn.classList.add('shake');
+      tone(160, 'sawtooth', 0.12, 0.05);
+      buzz(30);
+    }
+  });
 
   stageActionBtn.addEventListener('click', () => {
     const s = SKINS[previewIdx] || SKINS[0];
@@ -3605,6 +3802,7 @@
     } else if (walletOf(cur) >= s.cost) {
       spendCurrency(cur, s.cost);
       save.unlocked.push(s.id);
+      if (!save.skinLevels[s.id]) save.skinLevels[s.id] = 1;
       save.skin = s.id;
       tone(784, 'triangle', 0.1, 0.06); setTimeout(() => tone(1175, 'triangle', 0.15, 0.06), 90);
       buzz(20);
@@ -3619,18 +3817,6 @@
     renderKitchen();
   });
 
-  document.getElementById('prevSkinBtn').addEventListener('click', () => {
-    previewIdx = (previewIdx - 1 + SKINS.length) % SKINS.length;
-    tone(520, 'sine', 0.05, 0.04);
-    renderKitchen();
-    skinGrid.children[previewIdx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  });
-  document.getElementById('nextSkinBtn').addEventListener('click', () => {
-    previewIdx = (previewIdx + 1) % SKINS.length;
-    tone(520, 'sine', 0.05, 0.04);
-    renderKitchen();
-    skinGrid.children[previewIdx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  });
   tabSkins.addEventListener('click', () => { setShopTab('skins'); tone(520, 'sine', 0.05, 0.04); });
   tabLoadout.addEventListener('click', () => { setShopTab('loadout'); tone(520, 'sine', 0.05, 0.04); });
   tabUpgrades.addEventListener('click', () => { setShopTab('upgrades'); tone(520, 'sine', 0.05, 0.04); });
@@ -3756,6 +3942,7 @@
     get shields() { return shieldHits; },
     get maxShields() { return maxShields(); },
     get skin() { return save.skin; },
+    get skinLevel() { return skinLevel(save.skin); },
     get loadout() { return activeLoadout(); },
     get bgm() {
       return {
