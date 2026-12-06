@@ -520,12 +520,88 @@
     warp1: 'wormhole-1.mp3',
     warp2: 'wormhole-2.mp3'
   };
+  const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   const sfxRaw = {};
   const sfxBufs = {};
   let sfxFetching = false;
-  let actx = null, noiseBuf = null, iosUnlocked = false;
+  let actx = null, noiseBuf = null;
+  let bgmSceneFilter = null, bgmMasterGain = null;
+  let audioNeedsVerify = false, audioDeadlocked = false;
+  let audioWatchdogT = 0;
 
-  // Fetch MP3 bytes immediately on load so they are ready on first tap
+  // Web Audio BGM state (smooth tempo wave: 98 -> 104 -> 122 -> 134 -> 122 -> 104, never jumping >1 tier)
+  const BGM_FILES = ['98 BPM.mp3', '104 BPM.mp3', '122 BPM.mp3', '134 BPM.mp3'];
+  const BGM_WAVE = [0, 1, 2, 3, 2, 1];
+  const bgmPos = [0, 0, 0, 0];
+  const bgmRawCache = [null, null, null, null];
+  const bgmRawInFlight = [null, null, null, null];
+  let bgmWaveIdx = 0;
+  let bgmDesiredIdx = -1;
+  let bgmLoadingIdx = -1;
+  let bgmLoadToken = 0;
+  let bgmPredecoded = null; // { ctx, idx, buf } ready-to-play next track (at most 1)
+  let bgmCurrent = null;  // { idx, src, filter, gain, startedAt, offset, dur, fadingOut }
+  let bgmOutgoing = null; // outgoing track finishing its warm filter melt-out
+  let bgmLastSwitchAt = 0;
+  let bgmCurMaster = -1;
+  let bgmCurFilter = -1;
+
+  // Tiny valid 0.5s silent 8kHz 8-bit mono PCM WAV data URI.
+  // Playing this non-muted silent anchor on iOS forces AVAudioSession into Playback mode
+  // so Web Audio plays reliably on iPhone Home Screen PWAs even when the hardware Silent switch is ON.
+  function makeSilentWavDataUri() {
+    const sampleRate = 8000, dataLen = 4000;
+    const buf = new Uint8Array(44 + dataLen);
+    const v = new DataView(buf.buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i); };
+    writeStr(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); writeStr(8, 'WAVE');
+    writeStr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate, true);
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    writeStr(36, 'data'); v.setUint32(40, dataLen, true);
+    buf.fill(0x80, 44); // 0x80 is digital zero in unsigned 8-bit PCM
+    let bin = '';
+    for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
+
+  let iosAnchor = null;
+  if (IS_IOS) {
+    try {
+      iosAnchor = document.createElement('audio');
+      iosAnchor.src = makeSilentWavDataUri();
+      iosAnchor.loop = true;
+      iosAnchor.playsInline = true;
+      iosAnchor.setAttribute('playsinline', '');
+      iosAnchor.setAttribute('webkit-playsinline', '');
+      iosAnchor.preload = 'auto';
+    } catch { iosAnchor = null; }
+  }
+
+  function setAudioSessionPlayback() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+  }
+
+  // Safari/WebKit compatible Promise wrapper for decodeAudioData
+  function decodeBuf(ctx, arrayBuf) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const ok = (b) => { if (!done) { done = true; resolve(b); } };
+      const fail = (e) => { if (!done) { done = true; reject(e); } };
+      try {
+        const p = ctx.decodeAudioData(arrayBuf.slice(0), ok, fail);
+        if (p && typeof p.then === 'function') p.then(ok, fail);
+      } catch (e) { fail(e); }
+    });
+  }
+
+  // Fetch MP3 bytes immediately on load so SFX are ready on first tap
   function prefetchSfx() {
     if (sfxFetching) return;
     sfxFetching = true;
@@ -535,112 +611,194 @@
         .then((buf) => {
           if (!buf) return;
           sfxRaw[k] = buf;
-          if (actx) decodeOne(k, buf);
+          if (actx && actx.state !== 'closed') decodeOne(k, buf);
         })
         .catch(() => {});
     }
   }
 
   function decodeOne(k, buf) {
-    if (!actx || sfxBufs[k]) return;
+    if (!actx || actx.state === 'closed' || sfxBufs[k]) return;
+    const ctxRef = actx;
+    decodeBuf(ctxRef, buf).then((decoded) => {
+      if (decoded && actx === ctxRef) sfxBufs[k] = decoded;
+    }).catch(() => {});
+  }
+
+  function primeSilentPulse(ctx) {
     try {
-      // slice(0) because decodeAudioData detaches the ArrayBuffer
-      actx.decodeAudioData(buf.slice(0), (decoded) => {
-        if (decoded) sfxBufs[k] = decoded;
-      }, () => {});
+      const b = ctx.createBuffer(1, 1, 22050);
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.start(0);
     } catch {}
   }
 
-  let bgmPrimed = false;
-  function unlockIOSAudio() {
-    // Allow audio even when iPhone side Silent/Mute switch is on (iOS 17+)
+  function initAudioGraph() {
+    setAudioSessionPlayback();
     try {
-      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
-        navigator.audioSession.type = 'playback';
-      }
-    } catch {}
-    const a = audio();
-    if (a && !iosUnlocked) {
-      iosUnlocked = true;
-      try {
-        if (a.state === 'suspended') a.resume();
-        const b = a.createBuffer(1, 1, 22050);
-        const s = a.createBufferSource();
-        s.buffer = b;
-        s.connect(a.destination);
-        s.start(0);
-      } catch {}
-    }
-    // Prime all 4 permanent BGM <audio> elements inside a real tap so iOS standalone PWA never blocks zone crossfades
-    if (!bgmPrimed && typeof bgmPool !== 'undefined') {
-      bgmPrimed = true;
-      bgmPool.forEach((d, idx) => {
-        try {
-          d.muted = true;
-          const p = d.play();
-          if (p && p.then) {
-            p.then(() => {
-              if (idx !== bgmCurIdx) d.pause();
-              d.muted = false;
-            }).catch(() => { d.muted = false; });
-          } else {
-            d.muted = false;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      actx = new Ctx();
+      noiseBuf = actx.createBuffer(1, Math.round(actx.sampleRate * 0.6), actx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+      bgmSceneFilter = actx.createBiquadFilter();
+      bgmSceneFilter.type = 'lowpass';
+      bgmSceneFilter.frequency.value = 20000;
+      bgmSceneFilter.Q.value = 0.7;
+
+      bgmMasterGain = actx.createGain();
+      bgmMasterGain.gain.value = 0;
+      bgmSceneFilter.connect(bgmMasterGain).connect(actx.destination);
+      bgmCurMaster = -1;
+      bgmCurFilter = -1;
+
+      const ctxRef = actx;
+      actx.onstatechange = () => {
+        if (actx !== ctxRef) return;
+        if (ctxRef.state === 'running' && save.sound && !document.hidden) {
+          audioDeadlocked = false;
+          if (bgmDesiredIdx >= 0 && !bgmCurrent && bgmLoadingIdx < 0) {
+            startBgmTrack(bgmDesiredIdx, false);
           }
-        } catch { d.muted = false; }
-      });
+        }
+      };
+
+      for (const [k, buf] of Object.entries(sfxRaw)) decodeOne(k, buf);
+      return actx;
+    } catch {
+      actx = null;
+      return null;
     }
   }
 
-  // Unlock on first touch / pointer / click anywhere on iPhone (touchend & click are required in iOS standalone PWA)
-  ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'click'].forEach((ev) => {
-    addEventListener(ev, unlockIOSAudio, { passive: true });
+  function rebuildAudioContext(fromGesture = false) {
+    saveBgmPosition();
+    stopAllBgm(true);
+    bgmPredecoded = null;
+    for (const k of Object.keys(sfxBufs)) delete sfxBufs[k];
+    if (actx) {
+      const old = actx;
+      actx = null;
+      bgmSceneFilter = null;
+      bgmMasterGain = null;
+      try { old.onstatechange = null; old.close().catch(() => {}); } catch {}
+    }
+    audioDeadlocked = false;
+    audioNeedsVerify = false;
+    if (!save.sound || document.hidden) return null;
+    const a = initAudioGraph();
+    if (!a) return null;
+    if (fromGesture && IS_IOS && iosAnchor && iosAnchor.paused) {
+      iosAnchor.play().catch(() => {});
+    }
+    try { a.resume().catch(() => {}); } catch {}
+    if (fromGesture) primeSilentPulse(a);
+    if (bgmDesiredIdx >= 0) startBgmTrack(bgmDesiredIdx, false);
+    return a;
+  }
+
+  function unlockAudio(fromGesture = false) {
+    if (!save.sound || document.hidden) return null;
+    setAudioSessionPlayback();
+    if (fromGesture && IS_IOS && iosAnchor && iosAnchor.paused) {
+      iosAnchor.play().catch(() => {});
+    }
+    if (audioDeadlocked && fromGesture) {
+      return rebuildAudioContext(true);
+    }
+    if (!actx || actx.state === 'closed') {
+      initAudioGraph();
+    }
+    if (!actx) return null;
+
+    if (actx.state !== 'running') {
+      // Handles both 'suspended' and WebKit's non-standard 'interrupted' state
+      try { actx.resume().catch(() => {}); } catch {}
+      if (fromGesture) {
+        primeSilentPulse(actx);
+        const ctxRef = actx;
+        clearTimeout(audioWatchdogT);
+        audioWatchdogT = setTimeout(() => {
+          if (actx === ctxRef && !document.hidden && save.sound && ctxRef.state !== 'running') {
+            audioDeadlocked = true;
+          }
+        }, 550);
+      }
+    } else if (fromGesture && audioNeedsVerify) {
+      // Verify CoreAudio clock is actually advancing after iOS background return
+      audioNeedsVerify = false;
+      const ctxRef = actx;
+      const t0 = ctxRef.currentTime;
+      setTimeout(() => {
+        if (actx === ctxRef && !document.hidden && save.sound && ctxRef.currentTime === t0) {
+          audioDeadlocked = true;
+        }
+      }, 380);
+    }
+
+    if (fromGesture && bgmDesiredIdx >= 0 && !bgmCurrent && bgmLoadingIdx < 0) {
+      startBgmTrack(bgmDesiredIdx, false);
+    } else if (fromGesture && bgmDesiredIdx < 0 && !bgmCurrent) {
+      predecodeBgm(BGM_WAVE[0]);
+    }
+    return actx;
+  }
+
+  function onUserGesture() {
+    if (!save.sound || document.hidden) return;
+    if (audioDeadlocked) {
+      rebuildAudioContext(true);
+      return;
+    }
+    const needWake = !actx || actx.state !== 'running' || audioNeedsVerify ||
+      (IS_IOS && iosAnchor && iosAnchor.paused) ||
+      (bgmDesiredIdx >= 0 && !bgmCurrent && bgmLoadingIdx < 0);
+    if (needWake) unlockAudio(true);
+  }
+
+  // Permanent lightweight gesture listeners (never one-shot, so iOS PWA recovers after interruptions/lock screen)
+  ['touchend', 'pointerdown', 'click', 'keydown'].forEach((ev) => {
+    addEventListener(ev, onUserGesture, { passive: true });
   });
   prefetchSfx();
 
   function audio() {
     if (!save.sound) return null;
-    if (!actx) {
-      try {
-        actx = new (window.AudioContext || window.webkitAudioContext)();
-        noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.6, actx.sampleRate);
-        const d = noiseBuf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        for (const [k, buf] of Object.entries(sfxRaw)) decodeOne(k, buf);
-      } catch { return null; }
+    if (!actx || actx.state === 'closed') initAudioGraph();
+    if (!actx) return null;
+    if (actx.state !== 'running') {
+      setAudioSessionPlayback();
+      try { actx.resume().catch(() => {}); } catch {}
     }
-    if (actx.state === 'suspended') actx.resume();
     return actx;
   }
 
   function playSfx(key, vol = 0.55, maxDur = 0) {
-    if (!save.sound) return false;
+    if (!save.sound || document.hidden) return false;
     const a = audio();
-    if (a && sfxBufs[key]) {
-      const src = a.createBufferSource();
-      src.buffer = sfxBufs[key];
-      const gn = a.createGain();
-      const t = a.currentTime;
-      gn.gain.setValueAtTime(vol, t);
-      if (maxDur > 0 && maxDur < src.buffer.duration) {
-        gn.gain.setValueAtTime(vol, t + Math.max(0, maxDur - 0.25));
-        gn.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
-      }
-      src.connect(gn).connect(a.destination);
-      src.start(t);
-      if (maxDur > 0) src.stop(t + maxDur + 0.02);
-      return true;
-    }
-    // HTMLAudio fallback if Web Audio buffer is still decoding
-    if (SFX_FILES[key]) {
+    if (!a) return false;
+    if (sfxBufs[key]) {
       try {
-        const el = new Audio('/sounds/' + SFX_FILES[key]);
-        el.volume = Math.min(1, vol);
-        el.playsInline = true;
-        el.play().catch(() => {});
-        if (maxDur > 0) setTimeout(() => { el.pause(); el.currentTime = 0; }, maxDur * 1000);
+        const src = a.createBufferSource();
+        src.buffer = sfxBufs[key];
+        const gn = a.createGain();
+        const t = a.currentTime;
+        gn.gain.setValueAtTime(Math.max(0.0001, vol), t);
+        if (maxDur > 0 && maxDur < src.buffer.duration) {
+          gn.gain.setValueAtTime(Math.max(0.0001, vol), t + Math.max(0, maxDur - 0.25));
+          gn.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
+        }
+        src.connect(gn).connect(a.destination);
+        src.start(t);
+        if (maxDur > 0) src.stop(t + maxDur + 0.02);
         return true;
-      } catch {}
+      } catch { return false; }
     }
+    if (sfxRaw[key]) decodeOne(key, sfxRaw[key]);
     return false;
   }
 
@@ -649,12 +807,13 @@
   }
 
   function tone(freq, type = 'sine', dur = 0.12, vol = 0.07, slide = 0) {
+    if (!save.sound || document.hidden) return;
     const a = audio(); if (!a) return;
     const o = a.createOscillator(), gn = a.createGain(), t = a.currentTime;
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
-    gn.gain.setValueAtTime(vol, t);
+    gn.gain.setValueAtTime(Math.max(0.0001, vol), t);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(gn).connect(a.destination);
     o.start(t);
@@ -674,67 +833,255 @@
     src.stop(t + dur);
   }
 
-  // 4 permanent pre-primed <audio> elements (never swap .src so iOS PWA keeps audio unlocked)
-  const BGM_FILES = ['98 BPM.mp3', '104 BPM.mp3', '122 BPM.mp3', '134 BPM.mp3'];
-  const ZONE_BGM = [1, 2, 3, 0, 2]; // 104 -> 122 -> 134 -> 98 -> 122
-  const SECRET_BGM = [3, 2, 0, 1, 3, 2];
-  const bgmPool = BGM_FILES.map((f) => {
-    const d = new Audio('/sounds/' + encodeURIComponent(f));
-    d.loop = true;
-    d.preload = 'auto';
-    d.playsInline = true;
-    d.volume = 0;
-    return d;
-  });
+  // Web Audio BGM engine (real GainNode fades on iOS + lazy single-track decode + warm filter-dip transitions)
+  function prefetchBgmRaw(idx) {
+    if (idx < 0 || idx >= BGM_FILES.length) return Promise.resolve(null);
+    if (bgmRawCache[idx]) return Promise.resolve(bgmRawCache[idx]);
+    if (bgmRawInFlight[idx]) return bgmRawInFlight[idx];
+    const p = fetch('/sounds/' + encodeURIComponent(BGM_FILES[idx]))
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((buf) => {
+        bgmRawInFlight[idx] = null;
+        if (buf) bgmRawCache[idx] = buf;
+        return buf;
+      })
+      .catch(() => {
+        bgmRawInFlight[idx] = null;
+        return null;
+      });
+    bgmRawInFlight[idx] = p;
+    return p;
+  }
 
-  let bgmCurIdx = -1;
-  let bgmFade = null; // { fromIdx, toIdx, start, dur }
-  let bgmMaster = 0.36;
+  // Prefetch the opening track shortly after page load so Zone 1 starts cleanly without delay
+  setTimeout(() => prefetchBgmRaw(BGM_WAVE[0]), 450);
 
-  function switchBgm(idx, fadeMs = 3500) {
-    if (!save.sound) { bgmCurIdx = idx; return; }
-    if (idx === bgmCurIdx && !bgmPool[idx].paused) return;
-
-    const prevIdx = bgmCurIdx;
-    bgmCurIdx = idx;
-    const el = bgmPool[idx];
-    el.muted = false;
-    el.volume = 0;
-    el.play().catch(() => {});
-
-    if (prevIdx < 0 || prevIdx === idx || bgmPool[prevIdx].paused) {
-      bgmFade = { fromIdx: -1, toIdx: idx, start: performance.now(), dur: 1200 };
+  function saveBgmPosition() {
+    if (!bgmCurrent || !actx) return;
+    const elapsed = Math.max(0, actx.currentTime - bgmCurrent.startedAt);
+    const pos = bgmCurrent.offset + elapsed;
+    if (pos >= bgmCurrent.dur - 14) {
+      bgmPos[bgmCurrent.idx] = 0;
     } else {
-      bgmFade = { fromIdx: prevIdx, toIdx: idx, start: performance.now(), dur: fadeMs };
+      bgmPos[bgmCurrent.idx] = pos % bgmCurrent.dur;
     }
   }
 
-  function tickBgm(now) {
-    if (!save.sound) {
-      bgmPool.forEach((d) => { if (!d.paused) d.pause(); });
+  function releaseTrack(t) {
+    if (!t) return;
+    try { t.src.onended = null; t.src.stop(); } catch {}
+    try { t.src.disconnect(); } catch {}
+    try { t.filter.disconnect(); } catch {}
+    try { t.gain.disconnect(); } catch {}
+    t.src = null; t.filter = null; t.gain = null;
+  }
+
+  function stopAllBgm(immediate = false) {
+    bgmLoadToken++;
+    bgmLoadingIdx = -1;
+    if (immediate || !actx || !bgmMasterGain) {
+      releaseTrack(bgmOutgoing); bgmOutgoing = null;
+      releaseTrack(bgmCurrent); bgmCurrent = null;
       return;
     }
-    const targetMaster = mode === 'play' ? 0.38 : 0.14;
-    bgmMaster += (targetMaster - bgmMaster) * 0.05;
+    const t = actx.currentTime;
+    bgmCurMaster = 0;
+    bgmMasterGain.gain.setTargetAtTime(0, t, 0.05);
+    const oldOut = bgmOutgoing, oldCur = bgmCurrent;
+    bgmOutgoing = null; bgmCurrent = null;
+    setTimeout(() => {
+      releaseTrack(oldOut);
+      releaseTrack(oldCur);
+    }, 220);
+  }
 
-    if (bgmFade) {
-      const t = Math.max(0, Math.min(1, (now - bgmFade.start) / bgmFade.dur));
-      const gainIn = Math.max(0, Math.sin(t * Math.PI * 0.5));
-      const gainOut = Math.max(0, Math.cos(t * Math.PI * 0.5));
-      bgmPool[bgmFade.toIdx].volume = Math.max(0, Math.min(1, bgmMaster * gainIn));
-      if (bgmFade.fromIdx >= 0) {
-        bgmPool[bgmFade.fromIdx].volume = Math.max(0, Math.min(1, bgmMaster * gainOut));
-      }
-      if (t >= 1) {
-        if (bgmFade.fromIdx >= 0) {
-          const oldEl = bgmPool[bgmFade.fromIdx];
-          oldEl.pause();
-          oldEl.volume = 0;
+  function predecodeBgm(idx) {
+    if (idx < 0 || idx >= BGM_FILES.length || !save.sound || document.hidden) return;
+    const a = actx;
+    if (!a || a.state === 'closed') return;
+    if (bgmPredecoded && bgmPredecoded.ctx === a && bgmPredecoded.idx === idx) return;
+    if (bgmCurrent && bgmCurrent.idx === idx && !bgmCurrent.fadingOut) return;
+    prefetchBgmRaw(idx).then((raw) => {
+      if (!raw || actx !== a || a.state === 'closed' || !save.sound) return null;
+      if (bgmPredecoded && bgmPredecoded.ctx === a && bgmPredecoded.idx === idx) return null;
+      return decodeBuf(a, raw).then((decoded) => {
+        bgmRawCache[idx] = null;
+        if (decoded && actx === a && a.state !== 'closed') {
+          bgmPredecoded = { ctx: a, idx, buf: decoded };
         }
-        bgmFade = null;
+      });
+    }).catch(() => {});
+  }
+
+  function startBgmTrack(idx, isTransition = false) {
+    if (idx < 0 || idx >= BGM_FILES.length) return;
+    bgmDesiredIdx = idx;
+    if (!save.sound || document.hidden) return;
+    if (bgmCurrent && bgmCurrent.idx === idx && !bgmCurrent.fadingOut) return;
+    if (bgmLoadingIdx === idx) return;
+
+    const a = audio();
+    if (!a || a.state === 'closed' || !bgmSceneFilter) return;
+
+    const token = ++bgmLoadToken;
+    bgmLoadingIdx = idx;
+
+    const bufPromise = (bgmPredecoded && bgmPredecoded.ctx === a && bgmPredecoded.idx === idx)
+      ? Promise.resolve(bgmPredecoded.buf).then((b) => { bgmPredecoded = null; return b; })
+      : prefetchBgmRaw(idx).then((raw) => {
+          if (!raw || token !== bgmLoadToken || actx !== a || a.state === 'closed' || !save.sound || document.hidden) {
+            return null;
+          }
+          return decodeBuf(a, raw).then((decoded) => {
+            // Drop raw ArrayBuffer after decoding so mobile RAM stays low (browser HTTP cache keeps the file)
+            bgmRawCache[idx] = null;
+            return decoded;
+          });
+        });
+
+    bufPromise.then((buf) => {
+      if (token !== bgmLoadToken) return;
+      bgmLoadingIdx = -1;
+      if (!buf || actx !== a || a.state === 'closed' || !save.sound || document.hidden) return;
+
+      const now = a.currentTime;
+      let startOffset = bgmPos[idx] || 0;
+      // Ensure at least 30s of groove remain before wrapping back to 0:00
+      if (startOffset < 0 || buf.duration - startOffset < 30) startOffset = 0;
+
+      const src = a.createBufferSource();
+      src.buffer = buf;
+      src.loop = false;
+
+      const filter = a.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = 0.8;
+
+      const gain = a.createGain();
+      src.connect(filter).connect(gain).connect(bgmSceneFilter);
+
+      if (bgmCurrent && !bgmCurrent.fadingOut && isTransition) {
+        // Warm DJ filter-dip transition: melt outgoing highs & volume first, then bloom incoming track
+        // so mismatched BPM kick drums never clash on top of each other.
+        releaseTrack(bgmOutgoing);
+        const old = bgmCurrent;
+        old.fadingOut = true;
+        const oldElapsed = Math.max(0, now - old.startedAt) + 1.5;
+        const oldPos = old.offset + oldElapsed;
+        bgmPos[old.idx] = (oldPos >= old.dur - 15) ? 0 : (oldPos % old.dur);
+
+        old.filter.frequency.cancelScheduledValues(now);
+        old.filter.frequency.setValueAtTime(Math.max(400, old.filter.frequency.value), now);
+        old.filter.frequency.exponentialRampToValueAtTime(380, now + 1.45);
+        old.gain.gain.cancelScheduledValues(now);
+        old.gain.gain.setValueAtTime(Math.max(0.0001, old.gain.gain.value), now);
+        old.gain.gain.linearRampToValueAtTime(0.0001, now + 1.5);
+        try { old.src.stop(now + 1.58); } catch {}
+        old.fadeOutEnd = now + 1.65;
+        bgmOutgoing = old;
+
+        const inAt = now + 1.05;
+        filter.frequency.setValueAtTime(380, now);
+        filter.frequency.setValueAtTime(380, inAt);
+        filter.frequency.exponentialRampToValueAtTime(20000, inAt + 1.7);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.setValueAtTime(0.0001, inAt);
+        gain.gain.linearRampToValueAtTime(1.0, inAt + 1.65);
+
+        src.start(inAt, startOffset);
+        bgmCurrent = { idx, src, filter, gain, startedAt: inAt, offset: startOffset, dur: buf.duration, fadingOut: false };
+      } else {
+        // Clean fresh fade-in (first start or resume after pause/mute)
+        releaseTrack(bgmOutgoing); bgmOutgoing = null;
+        releaseTrack(bgmCurrent); bgmCurrent = null;
+
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(20000, now + 1.1);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(1.0, now + 1.1);
+
+        src.start(now, startOffset);
+        bgmCurrent = { idx, src, filter, gain, startedAt: now, offset: startOffset, dur: buf.duration, fadingOut: false };
       }
-    } else if (bgmCurIdx >= 0 && !bgmPool[bgmCurIdx].paused) {
-      bgmPool[bgmCurIdx].volume = Math.min(1, bgmMaster);
+      bgmLastSwitchAt = performance.now();
+    }).catch(() => {
+      if (token === bgmLoadToken) bgmLoadingIdx = -1;
+    });
+  }
+
+  function ensureBgmPlaying() {
+    if (bgmDesiredIdx < 0) bgmDesiredIdx = BGM_WAVE[bgmWaveIdx];
+    if (!save.sound || document.hidden) return;
+    // Keep the current track rolling seamlessly across retries without cutting or restarting it
+    if ((bgmCurrent && !bgmCurrent.fadingOut) || bgmLoadingIdx >= 0) return;
+    startBgmTrack(bgmDesiredIdx, false);
+  }
+
+  function advanceBgmWave(force = false) {
+    if (!force && performance.now() - bgmLastSwitchAt < 10000) return;
+    bgmWaveIdx = (bgmWaveIdx + 1) % BGM_WAVE.length;
+    const nextIdx = BGM_WAVE[bgmWaveIdx];
+    bgmDesiredIdx = nextIdx;
+    if (!save.sound || document.hidden) return;
+    startBgmTrack(nextIdx, true);
+  }
+
+  function tickBgm(now) {
+    if (!actx || !bgmMasterGain || !bgmSceneFilter || actx.state === 'closed') return;
+    const t = actx.currentTime;
+
+    // Release finished outgoing track so its decoded AudioBuffer is freed promptly
+    if (bgmOutgoing && t >= bgmOutgoing.fadeOutEnd) {
+      releaseTrack(bgmOutgoing);
+      bgmOutgoing = null;
+    }
+
+    let targetGain = 0;
+    let targetFreq = 4200;
+    let targetQ = 0.7;
+    if (!save.sound || document.hidden) {
+      targetGain = 0;
+      targetFreq = 1200;
+    } else if (mode === 'play' && inSecret) {
+      // Subtle cosmic low-pass inside Secret Presidential Realm instead of frantic song jumping
+      targetGain = 0.36;
+      targetFreq = 2400;
+      targetQ = 1.5;
+    } else if (mode === 'play') {
+      targetGain = 0.40;
+      targetFreq = 20000;
+    } else {
+      targetGain = 0.14;
+      targetFreq = 4200;
+    }
+
+    if (targetGain !== bgmCurMaster) {
+      bgmCurMaster = targetGain;
+      bgmMasterGain.gain.setTargetAtTime(targetGain, t, 0.14);
+    }
+    if (targetFreq !== bgmCurFilter) {
+      bgmCurFilter = targetFreq;
+      bgmSceneFilter.frequency.setTargetAtTime(targetFreq, t, 0.25);
+      bgmSceneFilter.Q.setTargetAtTime(targetQ, t, 0.25);
+    }
+
+    // Monitor natural end of the active track so it rolls smoothly into the next song in the wave
+    if (bgmCurrent && !bgmCurrent.fadingOut && actx.state === 'running' && save.sound && !document.hidden) {
+      const elapsed = Math.max(0, t - bgmCurrent.startedAt);
+      const rem = bgmCurrent.dur - (bgmCurrent.offset + elapsed);
+      if (rem <= 14 && rem > 6) {
+        prefetchBgmRaw(BGM_WAVE[(bgmWaveIdx + 1) % BGM_WAVE.length]);
+      } else if (rem <= 6 && rem > 2.2) {
+        predecodeBgm(BGM_WAVE[(bgmWaveIdx + 1) % BGM_WAVE.length]);
+      }
+      if (rem <= 2.2 && bgmLoadingIdx < 0) {
+        bgmPos[bgmCurrent.idx] = 0;
+        if (rem <= 0) {
+          releaseTrack(bgmCurrent);
+          bgmCurrent = null;
+        }
+        advanceBgmWave(true);
+      }
     }
   }
   const buzz = (ms) => { if (save.haptics && navigator.vibrate) navigator.vibrate(ms); };
@@ -768,7 +1115,7 @@
   function baseSpeed() { return (H / 800) * (3.6 + Math.min(5.2, distance / 5200)); }
 
   function startRun() {
-    audio();
+    unlockAudio(true);
     player = newPlayer();
     obstacles = []; pickups = []; particles = []; texts = [];
     score = 0; combo = 1; comboTimer = 0; runCowries = 0;
@@ -782,7 +1129,7 @@
     show(null);
     hud.classList.remove('hidden');
     banner(ZONES[0].name, 'Zone 1');
-    switchBgm(ZONE_BGM[0], 1800);
+    ensureBgmPlaying();
     tone(440, 'triangle', 0.15, 0.07, 220);
     if (navigator.userAgent.includes('Android') && document.documentElement.requestFullscreen && !matchMedia('(display-mode: standalone)').matches) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -1024,7 +1371,6 @@
         secretZoneIdx = (secretZoneIdx + 1) % SECRET_ZONES.length;
         zoneFade = 0;
         banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
-        switchBgm(SECRET_BGM[secretZoneIdx % SECRET_BGM.length], 3000);
         tone(640, 'triangle', 0.2, 0.06, 200);
       }
       if (--secretTimer <= 0) {
@@ -1035,19 +1381,26 @@
         zoneFade = 0;
         flash = 0.7;
         banner(ZONES[zoneIdx].name, 'Returned to Lagos Space');
-        switchBgm(ZONE_BGM[zoneIdx], 2800);
         pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.55);
         floatText(player.x, player.y - 30 * U, 'Pulled back!', '#ff4d8d');
       }
     } else {
-      if (++zoneFrame >= ZONE_FRAMES) {
+      zoneFrame++;
+      if (zoneFrame === ZONE_FRAMES - 12 * 60) {
+        // Quietly prefetch next song ~12s before the 1:20 zone boundary
+        prefetchBgmRaw(BGM_WAVE[(bgmWaveIdx + 1) % BGM_WAVE.length]);
+      } else if (zoneFrame === ZONE_FRAMES - 5 * 60) {
+        // Pre-decode ~5s before the 1:20 zone boundary so the transition fires with 0ms delay
+        predecodeBgm(BGM_WAVE[(bgmWaveIdx + 1) % BGM_WAVE.length]);
+      }
+      if (zoneFrame >= ZONE_FRAMES) {
         zoneFrame = 0;
         zoneNumber++;
         prevZone = zoneIdx;
         zoneIdx = (zoneIdx + 1) % ZONES.length;
         zoneFade = 0;
         banner(ZONES[zoneIdx].name, 'Zone ' + zoneNumber);
-        switchBgm(ZONE_BGM[zoneIdx], 3500);
+        advanceBgmWave();
         tone(520, 'triangle', 0.25, 0.06, 260);
       }
       if (distance > 1600 && --wormholeT <= 0) {
@@ -1202,7 +1555,6 @@
           burst(p.x, p.y, '#ff4d8d', 28, 6);
           burst(p.x, p.y, '#6b0f2b', 18, 4);
           banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
-          switchBgm(SECRET_BGM[secretZoneIdx % SECRET_BGM.length], 2600);
           pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.6);
           buzz([20, 30, 40]);
           return;
@@ -2061,6 +2413,7 @@
       mode = 'play';
       show(null);
       lastT = performance.now();
+      if (save.sound) unlockAudio(true);
     }
   }
 
@@ -2498,20 +2851,34 @@
   document.getElementById('soundToggle').addEventListener('change', (e) => {
     save.sound = e.target.checked;
     persist();
-    if (save.sound && bgmCurIdx >= 0) {
-      const el = bgmPool[bgmCurIdx];
-      if (el.paused) el.play().catch(() => {});
+    if (!save.sound) {
+      saveBgmPosition();
+      stopAllBgm(false);
+      if (iosAnchor && !iosAnchor.paused) iosAnchor.pause();
+    } else {
+      unlockAudio(true);
+      ensureBgmPlaying();
     }
   });
   document.getElementById('hapticsToggle').addEventListener('change', (e) => { save.haptics = e.target.checked; persist(); if (save.haptics) buzz(15); });
 
-  // Auto-pause when the app goes to the background
+  // Auto-pause & cleanly suspend/recover audio when the PWA goes to background/foreground (critical for iOS Home Screen)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (mode === 'play') togglePause();
-      bgmPool.forEach((d) => { if (!d.paused) d.pause(); });
-    } else if (save.sound && bgmCurIdx >= 0 && bgmPool[bgmCurIdx].paused) {
-      bgmPool[bgmCurIdx].play().catch(() => {});
+      saveBgmPosition();
+      if (iosAnchor && !iosAnchor.paused) iosAnchor.pause();
+      if (actx && actx.state === 'running') {
+        try { actx.suspend().catch(() => {}); } catch {}
+      }
+    } else {
+      audioNeedsVerify = true;
+      if (save.sound) {
+        setAudioSessionPlayback();
+        if (actx && actx.state !== 'running' && actx.state !== 'closed') {
+          try { actx.resume().catch(() => {}); } catch {}
+        }
+      }
     }
   });
   addEventListener('blur', () => { if (mode === 'play') togglePause(); });
@@ -2520,7 +2887,7 @@
   let deferredPrompt = null;
   const installBtn = document.getElementById('installBtn');
   const androidHint = document.getElementById('androidHint');
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isIOS = IS_IOS;
   const isAndroid = /android/i.test(navigator.userAgent);
   const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
 
@@ -2566,5 +2933,20 @@
   requestAnimationFrame(frame);
 
   // debug hook for automated checks
-  window.__dodo = { get mode() { return mode; }, get score() { return score; }, startRun, die };
+  window.__dodo = {
+    get mode() { return mode; },
+    get score() { return score; },
+    get bgm() {
+      return {
+        waveIdx: bgmWaveIdx,
+        desired: bgmDesiredIdx,
+        playing: bgmCurrent ? bgmCurrent.idx : -1,
+        loading: bgmLoadingIdx,
+        state: actx ? actx.state : 'none'
+      };
+    },
+    startRun,
+    die,
+    advanceBgmWave
+  };
 })();
