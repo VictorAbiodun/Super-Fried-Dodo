@@ -1381,7 +1381,7 @@
         zoneFade = 0;
         flash = 0.7;
         banner(ZONES[zoneIdx].name, 'Returned to Lagos Space');
-        pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.55);
+        playSfx('whoosh1', 0.58);
         floatText(player.x, player.y - 30 * U, 'Pulled back!', '#ff4d8d');
       }
     } else {
@@ -1555,7 +1555,7 @@
           burst(p.x, p.y, '#ff4d8d', 28, 6);
           burst(p.x, p.y, '#6b0f2b', 18, 4);
           banner(SECRET_ZONES[secretZoneIdx].name, 'Secret Era');
-          pickSfx(['warp1', 'warp2', 'whoosh1', 'whoosh2'], 0.6);
+          playSfx('warp2', 0.6);
           buzz([20, 30, 40]);
           return;
         }
@@ -1633,7 +1633,7 @@
       flash = 0.55;
       burst(player.x, player.y, '#2ec4b6', 24, 5.5);
       floatText(player.x, player.y - 26 * U, 'Shield saved you!', '#9bf6ec');
-      playSfx('hit', 0.45, 0.9);
+      playSfx('warp1', 0.65);
       buzz([25, 20, 25]);
       if (o.type !== 'streak') obstacles.splice(i, 1);
       return true;
@@ -1687,32 +1687,32 @@
           emuTimer = emuMax();
           drunkPopup = { text: 'PALM WINE CHILL!', sub: '50% Slow-Mo', life: 1.0 };
           burst(c.x, c.y, '#fff9eb', 16, 4);
-          playSfx('p1', 0.55);
+          playSfx('p3', 0.55);
           buzz(15);
         } else if (c.kind === 'shield') {
           shieldHits = 1;
           burst(c.x, c.y, '#2ec4b6', 16, 4);
           floatText(c.x, c.y - 10, 'Enamel Shield!', '#9bf6ec');
-          playSfx('p2', 0.55);
+          playSfx('warp1', 0.6);
           buzz(15);
         } else if (c.kind === 'magnet') {
           magnetTimer = partyMax();
           burst(c.x, c.y, '#ffe599', 16, 4);
           floatText(c.x, c.y - 10, 'Garri Magnet!', '#ffe599');
-          playSfx('p3', 0.55);
+          playSfx('p4', 0.55);
           buzz(15);
         } else if (c.kind === 'jollof') {
           jollofTimer = partyMax();
           comboTimer = Math.max(comboTimer, 200);
           burst(c.x, c.y, '#ff6a1a', 18, 4.5);
           floatText(c.x, c.y - 10, 'Party Jollof 2x!', '#ff9f43');
-          playSfx('p4', 0.55);
+          playSfx('p1', 0.55);
           buzz([15, 25, 15]);
         } else if (c.kind === 'nitro') {
           nitroTimer = 270;
           burst(c.x, c.y, '#00d4ff', 24, 5.5);
           floatText(c.x, c.y - 10, 'OKADA NITRO!', '#80f5ff');
-          pickSfx(['whoosh1', 'whoosh2', 'warp1', 'warp2'], 0.6);
+          pickSfx(['p2', 'whoosh2'], 0.58);
           buzz([20, 30, 20]);
           flash = 0.65;
         }
