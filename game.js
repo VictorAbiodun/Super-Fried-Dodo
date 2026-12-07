@@ -15,6 +15,7 @@
       skinLevels: {},
       attachments: [], loadout: [],
       sound: true, haptics: true, runs: 0,
+      gyro: false, gyroSens: 'med', gyroInvert: false,
       username: '', pin: '',
       pepperLvl: 0, emuLvl: 0, partyLvl: 0
     },
@@ -27,6 +28,9 @@
   if (!Array.isArray(save.loadout)) save.loadout = [];
   save.cubes = Math.max(0, Math.floor(Number(save.cubes) || 0));
   save.cowries = Math.max(0, Math.floor(Number(save.cowries) || 0));
+  if (typeof save.gyro !== 'boolean') save.gyro = false;
+  if (!['low', 'med', 'high'].includes(save.gyroSens)) save.gyroSens = 'med';
+  if (typeof save.gyroInvert !== 'boolean') save.gyroInvert = false;
   if (typeof save.tutDone !== 'boolean') {
     save.tutDone = Boolean(save.runs > 0 || save.best > 0);
   }
@@ -1415,7 +1419,12 @@
     tutIcon.className = 'tut-icon';
     if (stage === 0) {
       tutIcon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M4 12h16" fill="none" stroke="#ffc23d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      if (gpActive) {
+      if (isGyroSteeringActive()) {
+        tutTitle.textContent = gyroSource === 'phone' ? 'Tilt phone to steer' : 'Tilt controller to steer';
+        tutSub.textContent = gyroSource === 'phone'
+          ? 'Tilt left & right smoothly to dodge obstacles.'
+          : `Tilt left & right cleanly · L3/R3 recenter · ${gpBrand.back} skip.`;
+      } else if (gpActive) {
         tutTitle.textContent = 'Left Stick or D-Pad to steer';
         tutSub.textContent = `Move left & right cleanly. Press ${gpBrand.back} to skip anytime.`;
       } else {
@@ -1638,6 +1647,7 @@
         pickSfx(['p2', 'whoosh2'], 0.58);
       }
     }
+    if (isGyroSteeringActive()) recenterGyro(false);
     ensureBgmPlaying();
     tone(440, 'triangle', 0.15, 0.07, 220);
     if (navigator.userAgent.includes('Android') && document.documentElement.requestFullscreen && !matchMedia('(display-mode: standalone)').matches) {
@@ -1863,7 +1873,13 @@
   function updateControlsHintText() {
     const el = document.querySelector('.controls-hint');
     if (!el) return;
-    if (gpActive) {
+    if (gpActive && isGyroSteeringActive()) {
+      el.textContent = `${gpBrand.name} + Gyro: Tilt or Stick to steer · L3/R3 recenter · ${gpBrand.opt} pause.`;
+    } else if (isGyroSteeringActive()) {
+      el.textContent = gyroSource === 'phone'
+        ? 'Tilt Gyro active: tilt your phone left & right to steer.'
+        : 'Pad Gyro active: tilt your controller left & right to steer.';
+    } else if (gpActive) {
       el.textContent = `${gpBrand.name}: Stick / D-Pad to steer · ${gpBrand.ok} select · ${gpBrand.opt} pause.`;
     } else if (matchMedia('(pointer: coarse)').matches) {
       el.textContent = 'Drag anywhere on the screen to steer.';
@@ -1917,7 +1933,7 @@
     gpActive = true;
     gpBrand = detectPadBrand(gp.id);
     gpPrevBtns = [];
-    updateControlsHintText();
+    updateGyroUI();
     showPadToast(`${gpBrand.name} connected · ${gpBrand.ok} to start`);
     if (tutActive && tutStage === 0) setTutStage(0);
   });
@@ -1930,7 +1946,7 @@
       gpSteerX = 0; gpSteerY = 0;
       gpPrevBtns = [];
       clearGpFocus();
-      updateControlsHintText();
+      updateGyroUI();
       if (mode === 'play') togglePause();
       showPadToast('Controller disconnected');
     }
@@ -1947,18 +1963,29 @@
 
   function gpMenuItems(screenName) {
     if (screenName === 'title') {
-      return ['startBtn', 'kitchenBtn', 'boardBtn', 'tutBtn', 'installBtn']
+      return ['startBtn', 'kitchenBtn', 'boardBtn', 'tutBtn', 'gyroBtn', 'installBtn']
         .map((id) => document.getElementById(id))
         .filter((el) => el && !el.classList.contains('hidden'));
     }
     if (screenName === 'pause') {
-      return [
+      const list = [
         document.getElementById('resumeBtn'),
         document.getElementById('pauseTutBtn'),
         document.getElementById('quitBtn'),
         document.getElementById('soundToggle')?.closest('.toggle'),
-        document.getElementById('hapticsToggle')?.closest('.toggle')
-      ].filter((el) => el && !el.classList.contains('hidden'));
+        document.getElementById('hapticsToggle')?.closest('.toggle'),
+        document.getElementById('gyroToggle')?.closest('.toggle')
+      ];
+      const gpPanel = document.getElementById('gyroPanel');
+      if (gpPanel && !gpPanel.classList.contains('hidden')) {
+        list.push(
+          document.getElementById('gyroPairBtn'),
+          document.getElementById('gyroCenterBtn'),
+          document.getElementById('gyroSensBtn'),
+          document.getElementById('gyroInvertBtn')
+        );
+      }
+      return list.filter((el) => el && !el.classList.contains('hidden'));
     }
     if (screenName === 'over') {
       return ['retryBtn', 'overKitchenBtn', 'overBoardBtn']
@@ -2011,6 +2038,7 @@
     if (mode === 'play') {
       if (action === 'start') togglePause();
       else if (action === 'back' && tutActive) finishTutorial(true);
+      else if (action === 'recenter' && isGyroSteeringActive()) recenterGyro(true);
       return;
     }
     const scr = activeScreen;
@@ -2131,6 +2159,12 @@
     else if (justPressed(4)) handleGamepadAction('lb');   // LB / L1
     else if (justPressed(5)) handleGamepadAction('rb');   // RB / R1
     else if (justPressed(9) || justPressed(8)) handleGamepadAction('start'); // Start / Options / Menu
+    else if (justPressed(10) || justPressed(11)) handleGamepadAction('recenter'); // L3 / R3 recenter gyro
+
+    // Optional standard Gamepad API pose fallback when no WebHID IMU device is attached
+    if (save.gyro && !hidDevice && gp.pose) {
+      readGamepadPose(gp.pose);
+    }
 
     // Menu directional navigation with crisp repeat delay
     if (mode !== 'play') {
@@ -2160,6 +2194,441 @@
     const len = btns.length;
     if (gpPrevBtns.length !== len) gpPrevBtns = new Array(len).fill(false);
     for (let i = 0; i < len; i++) gpPrevBtns[i] = down(i);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Controller Gyroscope Steering (WebHID PS4/PS5/Switch + GamepadPose + Phone Tilt)
+  // ---------------------------------------------------------------------------
+  const HID_GYRO_FILTERS = [
+    { vendorId: 0x054c, productId: 0x05c4 }, // Sony DualShock 4 v1
+    { vendorId: 0x054c, productId: 0x09cc }, // Sony DualShock 4 v2
+    { vendorId: 0x054c, productId: 0x0ba0 }, // Sony DualShock 4 USB Wireless Adaptor
+    { vendorId: 0x054c, productId: 0x0ce6 }, // Sony DualSense (PS5)
+    { vendorId: 0x054c, productId: 0x0df2 }, // Sony DualSense Edge (PS5)
+    { vendorId: 0x057e, productId: 0x2009 }, // Nintendo Switch Pro Controller
+    { vendorId: 0x057e, productId: 0x2006 }, // Nintendo Joy-Con (L)
+    { vendorId: 0x057e, productId: 0x2007 }, // Nintendo Joy-Con (R)
+    { vendorId: 0x057e, productId: 0x200e }  // Nintendo Joy-Con Charging Grip
+  ];
+  const GYRO_SENS_MAP = { low: 0.72, med: 1.0, high: 1.45 };
+  const GYRO_SENS_LABEL = { low: 'Low', med: 'Med', high: 'High' };
+
+  let hidDevice = null;
+  let hidDevKind = '';
+  let hidTransport = '';
+  let hidDevLabel = '';
+  let gyroSource = 'none'; // 'none' | 'hid' | 'pose' | 'phone'
+  let gyroHasSample = false;
+  let gyroRoll = 0, gyroPitch = 0;
+  let gyroZeroRoll = 0, gyroZeroPitch = 0;
+  let gyroRateX = 0;
+  let gyroSteerX = 0, gyroSteerY = 0;
+  let gyroLastAt = 0;
+  let phoneGyroBound = false;
+
+  const gyroBtnEl = document.getElementById('gyroBtn');
+  const gyroToggleEl = document.getElementById('gyroToggle');
+  const gyroPanelEl = document.getElementById('gyroPanel');
+  const gyroStatusEl = document.getElementById('gyroStatus');
+  const gyroMeterDotEl = document.getElementById('gyroMeterDot');
+  const gyroPairBtnEl = document.getElementById('gyroPairBtn');
+  const gyroCenterBtnEl = document.getElementById('gyroCenterBtn');
+  const gyroSensBtnEl = document.getElementById('gyroSensBtn');
+  const gyroInvertBtnEl = document.getElementById('gyroInvertBtn');
+
+  function hasWebHid() {
+    return typeof navigator !== 'undefined' && Boolean(navigator.hid && typeof navigator.hid.requestDevice === 'function');
+  }
+
+  function isGyroSteeringActive() {
+    return Boolean(save.gyro && gyroSource !== 'none');
+  }
+
+  function hidKindOf(dev) {
+    if (!dev) return '';
+    if (dev.vendorId === 0x054c) {
+      if (dev.productId === 0x0ce6 || dev.productId === 0x0df2) return 'dualsense';
+      return 'ds4';
+    }
+    if (dev.vendorId === 0x057e) return 'switch';
+    return '';
+  }
+
+  function hidNameOf(dev, kind) {
+    if (kind === 'dualsense') return dev.productId === 0x0df2 ? 'DualSense Edge' : 'DualSense (PS5)';
+    if (kind === 'ds4') return 'DualShock 4 (PS4)';
+    if (kind === 'switch') {
+      if (dev.productId === 0x2006) return 'Joy-Con (L)';
+      if (dev.productId === 0x2007) return 'Joy-Con (R)';
+      return 'Switch Pro';
+    }
+    return dev.productName || 'Controller Gyro';
+  }
+
+  function applyGyroCurve(val, dead, maxAng) {
+    const abs = Math.abs(val);
+    if (abs <= dead) return 0;
+    const norm = Math.min(1, (abs - dead) / Math.max(0.05, maxAng - dead));
+    return Math.sign(val) * Math.pow(norm, 1.25);
+  }
+
+  function updateGyroSteer() {
+    if (!save.gyro || !gyroHasSample) {
+      gyroSteerX = 0;
+      gyroSteerY = 0;
+      if (gyroMeterDotEl) gyroMeterDotEl.style.transform = 'translateX(0px)';
+      return;
+    }
+    const sens = GYRO_SENS_MAP[save.gyroSens] || 1.0;
+    const inv = save.gyroInvert ? -1 : 1;
+    const dx = (gyroRoll - gyroZeroRoll) * inv;
+    const dy = (gyroPitch - gyroZeroPitch);
+    let nx = applyGyroCurve(dx, 0.055, 0.38 / sens);
+    if (Math.abs(gyroRateX) > 0.03) {
+      nx = Math.max(-1, Math.min(1, nx + gyroRateX * 0.24 * inv * sens));
+    }
+    const ny = applyGyroCurve(dy, 0.085, 0.46 / sens) * 0.72;
+    gyroSteerX = nx;
+    gyroSteerY = ny;
+    if (gyroMeterDotEl && activeScreen === 'pause') {
+      gyroMeterDotEl.style.transform = `translateX(${(nx * 32).toFixed(1)}px)`;
+    }
+  }
+
+  function feedImuSample(ax, ay, az, gxDeg, gyDeg, gzDeg, src) {
+    gyroSource = src;
+    gyroLastAt = performance.now();
+    const mag = Math.hypot(ax, ay, az);
+    if (mag > 0.45 && mag < 2.3) {
+      const accRoll = Math.atan2(ax, Math.hypot(ay, az));
+      const accPitch = Math.atan2(az, Math.abs(ay) + 0.01);
+      if (!gyroHasSample) {
+        gyroRoll = accRoll;
+        gyroPitch = accPitch;
+        gyroZeroRoll = accRoll;
+        gyroZeroPitch = accPitch;
+        gyroHasSample = true;
+      } else {
+        gyroRoll += (accRoll - gyroRoll) * 0.24;
+        gyroPitch += (accPitch - gyroPitch) * 0.24;
+      }
+    }
+    // Instant angular-velocity lead for crisp micro-dodges (decayed every frame)
+    const rate = ((-gzDeg) - gyDeg * 0.45) / 180;
+    if (Number.isFinite(rate)) {
+      gyroRateX = Math.max(-0.45, Math.min(0.45, gyroRateX * 0.5 + rate * 0.5));
+    }
+    updateGyroSteer();
+  }
+
+  function readGamepadPose(pose) {
+    if (!pose) return;
+    if (pose.orientation && pose.orientation.length >= 4) {
+      const [qx, qy, qz, qw] = pose.orientation;
+      if (qx || qy || qz || qw) {
+        gyroSource = 'pose';
+        gyroLastAt = performance.now();
+        const sinr = 2 * (qw * qz + qx * qy);
+        const cosr = 1 - 2 * (qy * qy + qz * qz);
+        const roll = -Math.atan2(sinr, cosr);
+        const sinp = Math.max(-1, Math.min(1, 2 * (qw * qx - qy * qz)));
+        const pitch = Math.asin(sinp);
+        if (!gyroHasSample) {
+          gyroRoll = roll; gyroPitch = pitch;
+          gyroZeroRoll = roll; gyroZeroPitch = pitch;
+          gyroHasSample = true;
+        } else {
+          gyroRoll += (roll - gyroRoll) * 0.28;
+          gyroPitch += (pitch - gyroPitch) * 0.28;
+        }
+        updateGyroSteer();
+      }
+    }
+  }
+
+  function recenterGyro(notify = false) {
+    if (gyroHasSample) {
+      gyroZeroRoll = gyroRoll;
+      gyroZeroPitch = gyroPitch;
+      gyroRateX = 0;
+      updateGyroSteer();
+    }
+    if (notify) {
+      buzz(14);
+      showPadToast('Gyro recentered');
+    }
+  }
+
+  function onHidInputReport(e) {
+    const { reportId, data } = e;
+    if (!data || data.byteLength < 24) return;
+    let gx = 0, gy = 0, gz = 0, ax = 0, ay = 0, az = 0;
+
+    const prevTransport = hidTransport;
+    if (hidDevKind === 'dualsense') {
+      let off = -1;
+      if (reportId === 0x01 && data.byteLength >= 27) { off = 15; hidTransport = 'USB'; }
+      else if (reportId === 0x31 && data.byteLength >= 28) { off = 16; hidTransport = 'BT'; }
+      if (off < 0) return;
+      gx = data.getInt16(off, true) / 16.384;
+      gy = data.getInt16(off + 2, true) / 16.384;
+      gz = data.getInt16(off + 4, true) / 16.384;
+      ax = data.getInt16(off + 6, true) / 8192;
+      ay = data.getInt16(off + 8, true) / 8192;
+      az = data.getInt16(off + 10, true) / 8192;
+      feedImuSample(ax, ay, az, gx, gy, gz, 'hid');
+    } else if (hidDevKind === 'ds4') {
+      let off = -1;
+      if (reportId === 0x01 && data.byteLength >= 24) { off = 12; hidTransport = 'USB'; }
+      else if (reportId === 0x11 && data.byteLength >= 26) { off = 14; hidTransport = 'BT'; }
+      if (off < 0) return;
+      gx = data.getInt16(off, true) / 16.384;
+      gy = data.getInt16(off + 2, true) / 16.384;
+      gz = data.getInt16(off + 4, true) / 16.384;
+      ax = data.getInt16(off + 6, true) / 8192;
+      ay = data.getInt16(off + 8, true) / 8192;
+      az = data.getInt16(off + 10, true) / 8192;
+      feedImuSample(ax, ay, az, gx, gy, gz, 'hid');
+    } else if (hidDevKind === 'switch') {
+      if (reportId !== 0x30 || data.byteLength < 48) return;
+      hidTransport = 'IMU';
+      // Report 0x30 carries 3 consecutive 12-byte IMU sub-samples starting at byte 12 (after stripped reportId)
+      let rawAx = 0, rawAy = 0, rawAz = 0, rawGx = 0, rawGy = 0, rawGz = 0;
+      for (let i = 0; i < 3; i++) {
+        const b = 12 + i * 12;
+        rawAx += data.getInt16(b, true);
+        rawAy += data.getInt16(b + 2, true);
+        rawAz += data.getInt16(b + 4, true);
+        rawGx += data.getInt16(b + 6, true);
+        rawGy += data.getInt16(b + 8, true);
+        rawGz += data.getInt16(b + 10, true);
+      }
+      rawAx /= (3 * 4096); rawAy /= (3 * 4096); rawAz /= (3 * 4096);
+      rawGx /= (3 * 16.384); rawGy /= (3 * 16.384); rawGz /= (3 * 16.384);
+      // Map Switch (+X forward, +Y left, +Z up) into unified PlayStation frame (+X right tilt, +Y up, +Z back)
+      feedImuSample(-rawAy, rawAz, -rawAx, -rawGy, rawGz, -rawGx, 'hid');
+    }
+    if (hidTransport && hidTransport !== prevTransport) updateGyroUI();
+  }
+
+  async function detachHidDevice() {
+    if (!hidDevice) return;
+    try { hidDevice.removeEventListener('inputreport', onHidInputReport); } catch {}
+    hidDevice = null;
+    hidDevKind = '';
+    hidTransport = '';
+    hidDevLabel = '';
+    if (gyroSource === 'hid') {
+      gyroSource = phoneGyroBound && save.gyro ? 'phone' : 'none';
+      gyroHasSample = false;
+      gyroSteerX = 0; gyroSteerY = 0;
+    }
+    updateGyroUI();
+  }
+
+  async function attachHidDevice(dev, silent = false) {
+    const kind = hidKindOf(dev);
+    if (!kind) return false;
+    if (hidDevice && hidDevice !== dev) await detachHidDevice();
+    try {
+      if (!dev.opened) await dev.open();
+    } catch {
+      if (!silent) showPadToast('Could not open controller gyro — close DS4Windows/Steam and retry');
+      return false;
+    }
+    hidDevice = dev;
+    hidDevKind = kind;
+    hidDevLabel = hidNameOf(dev, kind);
+    hidTransport = '';
+    gyroSource = 'hid';
+    gyroHasSample = false;
+    gyroRateX = 0;
+
+    dev.addEventListener('inputreport', onHidInputReport);
+
+    // Wake up full Bluetooth IMU stream when needed (harmless over USB)
+    try {
+      if (kind === 'ds4' && typeof dev.receiveFeatureReport === 'function') {
+        await dev.receiveFeatureReport(0x02);
+      } else if (kind === 'dualsense' && typeof dev.receiveFeatureReport === 'function') {
+        await dev.receiveFeatureReport(0x05);
+      } else if (kind === 'switch' && typeof dev.sendReport === 'function') {
+        const sendSub = async (pkt, sub, arg) => {
+          const buf = new Uint8Array(48);
+          buf[0] = pkt & 0x0f;
+          buf.set([0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40], 1);
+          buf[9] = sub;
+          buf[10] = arg;
+          await dev.sendReport(0x01, buf);
+        };
+        await sendSub(0, 0x03, 0x30); // Standard Full Input Report 0x30
+        await new Promise((r) => setTimeout(r, 25));
+        await sendSub(1, 0x40, 0x01); // Enable 6-axis IMU
+      }
+    } catch {}
+
+    updateGyroUI();
+    if (!silent) showPadToast(`${hidDevLabel} gyro ready · Tilt to steer`);
+    if (tutActive && tutStage === 0) setTutStage(0);
+    return true;
+  }
+
+  async function requestPadGyro() {
+    if (!hasWebHid()) {
+      return enablePhoneGyro();
+    }
+    try {
+      const devs = await navigator.hid.requestDevice({ filters: HID_GYRO_FILTERS });
+      if (!devs || !devs.length) {
+        if (gpActive && /xbox|stadia/i.test(gpBrand.name)) {
+          showPadToast('PS4, PS5 & Switch pads have built-in gyro (Xbox/Stadia do not)');
+        }
+        return false;
+      }
+      save.gyro = true;
+      persist();
+      const ok = await attachHidDevice(devs[0], false);
+      updateGyroUI();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function onDeviceOrientation(e) {
+    if (!save.gyro || hidDevice) return;
+    if (typeof e.gamma !== 'number' || typeof e.beta !== 'number') return;
+    const rad = Math.PI / 180;
+    const roll = Math.max(-75, Math.min(75, e.gamma)) * rad;
+    const pitch = Math.max(-75, Math.min(75, e.beta - 45)) * rad;
+    gyroSource = 'phone';
+    gyroLastAt = performance.now();
+    if (!gyroHasSample) {
+      gyroRoll = roll; gyroPitch = pitch;
+      gyroZeroRoll = roll; gyroZeroPitch = pitch;
+      gyroHasSample = true;
+    } else {
+      gyroRoll += (roll - gyroRoll) * 0.25;
+      gyroPitch += (pitch - gyroPitch) * 0.25;
+    }
+    updateGyroSteer();
+  }
+
+  async function enablePhoneGyro() {
+    if (typeof DeviceOrientationEvent === 'undefined') {
+      showPadToast('No gyroscope found — use Chrome/Edge with PS4, PS5 or Switch pad');
+      return false;
+    }
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') {
+          showPadToast('Motion sensor permission denied');
+          return false;
+        }
+      }
+    } catch {
+      showPadToast('Tap Gyro steer directly to allow phone tilt');
+      return false;
+    }
+    if (!phoneGyroBound) {
+      addEventListener('deviceorientation', onDeviceOrientation, true);
+      phoneGyroBound = true;
+    }
+    gyroSource = 'phone';
+    gyroHasSample = false;
+    save.gyro = true;
+    persist();
+    updateGyroUI();
+    showPadToast('Tilt Gyro on · Tilt left & right to steer');
+    if (tutActive && tutStage === 0) setTutStage(0);
+    return true;
+  }
+
+  async function autoAttachPairedHid() {
+    if (!hasWebHid()) return;
+    try {
+      const devs = await navigator.hid.getDevices();
+      const match = devs.find((d) => hidKindOf(d));
+      if (match) await attachHidDevice(match, true);
+    } catch {}
+    navigator.hid.addEventListener('connect', (e) => {
+      if (e.device && hidKindOf(e.device) && !hidDevice) attachHidDevice(e.device, false);
+    });
+    navigator.hid.addEventListener('disconnect', (e) => {
+      if (e.device && e.device === hidDevice) {
+        detachHidDevice();
+        showPadToast('Controller gyro disconnected');
+      }
+    });
+  }
+
+  function updateGyroUI() {
+    const canHid = hasWebHid();
+    const canPhone = typeof DeviceOrientationEvent !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+    if (gyroToggleEl) gyroToggleEl.checked = save.gyro;
+    if (gyroSensBtnEl) gyroSensBtnEl.textContent = `Sens: ${GYRO_SENS_LABEL[save.gyroSens] || 'Med'}`;
+    if (gyroInvertBtnEl) gyroInvertBtnEl.textContent = `Flip: ${save.gyroInvert ? 'On' : 'Off'}`;
+
+    if (gyroPanelEl) {
+      const showPanel = save.gyro || Boolean(hidDevice);
+      gyroPanelEl.classList.toggle('hidden', !showPanel);
+    }
+    if (gyroPairBtnEl) {
+      const needPair = canHid && !hidDevice;
+      gyroPairBtnEl.classList.toggle('hidden', !needPair);
+      gyroPairBtnEl.classList.toggle('accent', needPair && save.gyro);
+    }
+    if (gyroStatusEl) {
+      if (hidDevice) {
+        const modeTag = hidTransport ? ` (${hidTransport})` : '';
+        gyroStatusEl.textContent = save.gyro
+          ? `${hidDevLabel}${modeTag} · L3/R3 recenter`
+          : `${hidDevLabel} paired (toggle Gyro on)`;
+      } else if (gyroSource === 'pose' && save.gyro) {
+        gyroStatusEl.textContent = 'Gamepad Gyro active · L3/R3 recenter';
+      } else if (gyroSource === 'phone' && save.gyro) {
+        gyroStatusEl.textContent = 'Phone Tilt Gyro active · Tilt to steer';
+      } else if (canHid) {
+        gyroStatusEl.textContent = 'Tap Connect pad for PS4, PS5 or Switch gyro';
+      } else {
+        gyroStatusEl.textContent = 'Tilt device left & right to steer';
+      }
+    }
+    if (gyroBtnEl) {
+      const visible = canHid || canPhone || gpActive || save.gyro;
+      gyroBtnEl.classList.toggle('hidden', !visible);
+      gyroBtnEl.classList.toggle('gyro-on', isGyroSteeringActive());
+      if (hidDevice && save.gyro) gyroBtnEl.textContent = 'Pad Gyro: On';
+      else if (gyroSource === 'phone' && save.gyro) gyroBtnEl.textContent = 'Tilt Gyro: On';
+      else if (canHid) gyroBtnEl.textContent = hidDevice ? 'Pad Gyro: Off' : 'Connect Pad Gyro';
+      else gyroBtnEl.textContent = save.gyro ? 'Tilt Gyro: On' : 'Tilt Gyro: Off';
+    }
+    updateControlsHintText();
+  }
+
+  async function toggleGyroFromUser() {
+    if (save.gyro && (hidDevice || gyroSource === 'phone' || gyroSource === 'pose')) {
+      save.gyro = false;
+      gyroSteerX = 0; gyroSteerY = 0;
+      persist();
+      updateGyroUI();
+      showPadToast('Gyro steering off');
+      return;
+    }
+    if (hasWebHid()) {
+      if (hidDevice) {
+        save.gyro = true;
+        persist();
+        recenterGyro(false);
+        updateGyroUI();
+        showPadToast(`${hidDevLabel} gyro on · Tilt to steer`);
+      } else {
+        await requestPadGyro();
+      }
+    } else {
+      await enablePhoneGyro();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2205,7 +2674,7 @@
 
     timeAlive++;
 
-    // keyboard + gamepad analog/D-pad steering
+    // keyboard + gamepad analog/D-pad + controller gyroscope steering
     const k = 7.5 * U;
     let kx = 0, ky = 0;
     if (keys.arrowleft || keys.a) kx -= k;
@@ -2216,6 +2685,10 @@
       const gpSp = 9.0 * U;
       kx += gpSteerX * gpSp;
       ky += gpSteerY * gpSp;
+    } else if (isGyroSteeringActive() && (gyroSteerX || gyroSteerY)) {
+      const gySp = 9.2 * U;
+      kx += gyroSteerX * gySp;
+      ky += gyroSteerY * gySp;
     }
     if (kx || ky) {
       player.x += kx; player.y += ky; player.vx = kx;
@@ -3317,6 +3790,11 @@
   let acc = 0, lastT = performance.now();
   function frame(now) {
     pollGamepad(now);
+    if (gyroRateX) {
+      gyroRateX *= 0.84;
+      if (Math.abs(gyroRateX) < 0.005) gyroRateX = 0;
+      updateGyroSteer();
+    }
     let dt = now - lastT;
     lastT = now;
     if (dt > 250) dt = 250; // tab was asleep
@@ -3381,6 +3859,7 @@
       tutCard.classList.add('hidden');
       document.getElementById('soundToggle').checked = save.sound;
       document.getElementById('hapticsToggle').checked = save.haptics;
+      updateGyroUI();
       show('pause');
     } else if (mode === 'paused') {
       mode = 'play';
@@ -4530,10 +5009,61 @@
       if (iosAnchor && !iosAnchor.paused) iosAnchor.pause();
     } else {
       unlockAudio(true);
-      ensureBgmPlaying();
+      if (isGyroSteeringActive()) recenterGyro(false);
+    ensureBgmPlaying();
     }
   });
   document.getElementById('hapticsToggle').addEventListener('change', (e) => { save.haptics = e.target.checked; persist(); if (save.haptics) buzz(15); });
+  if (gyroBtnEl) gyroBtnEl.addEventListener('click', toggleGyroFromUser);
+  if (gyroToggleEl) gyroToggleEl.addEventListener('change', async (e) => {
+    const want = e.target.checked;
+    if (!want) {
+      save.gyro = false;
+      gyroSteerX = 0; gyroSteerY = 0;
+      persist();
+      updateGyroUI();
+      return;
+    }
+    if (hasWebHid()) {
+      if (hidDevice) {
+        save.gyro = true;
+        persist();
+        recenterGyro(false);
+        updateGyroUI();
+      } else {
+        const ok = await requestPadGyro();
+        if (!ok) {
+          save.gyro = false;
+          persist();
+          updateGyroUI();
+        }
+      }
+    } else {
+      const ok = await enablePhoneGyro();
+      if (!ok) {
+        save.gyro = false;
+        persist();
+        updateGyroUI();
+      }
+    }
+  });
+  if (gyroPairBtnEl) gyroPairBtnEl.addEventListener('click', requestPadGyro);
+  if (gyroCenterBtnEl) gyroCenterBtnEl.addEventListener('click', () => recenterGyro(true));
+  if (gyroSensBtnEl) gyroSensBtnEl.addEventListener('click', () => {
+    const order = ['low', 'med', 'high'];
+    save.gyroSens = order[(order.indexOf(save.gyroSens) + 1) % order.length];
+    persist();
+    updateGyroSteer();
+    updateGyroUI();
+    tone(560, 'sine', 0.05, 0.04);
+  });
+  if (gyroInvertBtnEl) gyroInvertBtnEl.addEventListener('click', () => {
+    save.gyroInvert = !save.gyroInvert;
+    persist();
+    updateGyroSteer();
+    updateGyroUI();
+    tone(520, 'sine', 0.05, 0.04);
+  });
 
   // Auto-pause & cleanly suspend/recover audio when the PWA goes to background/foreground (critical for iOS Home Screen)
   document.addEventListener('visibilitychange', () => {
@@ -4589,7 +5119,13 @@
   });
   if (isIOS && !standalone) document.getElementById('iosHint').hidden = false;
   if (isAndroid && !standalone && !deferredPrompt) androidHint.hidden = false;
-  updateControlsHintText();
+  if (save.gyro && !hasWebHid() && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+    addEventListener('deviceorientation', onDeviceOrientation, true);
+    phoneGyroBound = true;
+    gyroSource = 'phone';
+  }
+  updateGyroUI();
+  autoAttachPairedHid();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
@@ -4619,6 +5155,19 @@
     get loadout() { return activeLoadout(); },
     get tutorial() { return { active: tutActive, stage: tutStage, done: save.tutDone }; },
     get gamepad() { return { active: gpActive, brand: gpBrand.name, steerX: gpSteerX, steerY: gpSteerY }; },
+    get gyro() {
+      return {
+        enabled: save.gyro,
+        active: isGyroSteeringActive(),
+        source: gyroSource,
+        device: hidDevLabel,
+        transport: hidTransport,
+        sens: save.gyroSens,
+        invert: save.gyroInvert,
+        steerX: Number(gyroSteerX.toFixed(3)),
+        steerY: Number(gyroSteerY.toFixed(3))
+      };
+    },
     get playerPos() { return player ? { x: Math.round(player.x), y: Math.round(player.y) } : null; },
     get bgm() {
       return {

@@ -96,8 +96,11 @@
           <button class="btn btn-secondary" id="boardBtn">Leaderboard</button>
         </div>
       </div>
-      <button class="btn-link" id="tutBtn">How to play</button>
-      <button class="btn-link hidden" id="installBtn">Install app on phone</button>
+      <div class="title-links">
+        <button class="btn-link" id="tutBtn">How to play</button>
+        <button class="btn-link" id="gyroBtn">Pad Gyro: Off</button>
+        <button class="btn-link hidden" id="installBtn">Install app on phone</button>
+      </div>
       <p class="hint" id="iosHint" hidden>On iPhone: tap Share, then Add to Home Screen to play fullscreen.</p>
       <p class="hint" id="androidHint" hidden>On Android: tap the browser menu (&#8942;) &rarr; <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
       <p class="hint controls-hint">Drag anywhere to steer. Keyboard: arrows or WASD.</p>
@@ -194,6 +197,22 @@
       <div class="toggles">
         <label class="toggle"><input type="checkbox" id="soundToggle" /> <span>Sound</span></label>
         <label class="toggle"><input type="checkbox" id="hapticsToggle" /> <span>Vibration</span></label>
+        <label class="toggle"><input type="checkbox" id="gyroToggle" /> <span>Gyro steer</span></label>
+      </div>
+      <div class="gyro-panel hidden" id="gyroPanel">
+        <div class="gyro-panel-head">
+          <span class="gyro-status" id="gyroStatus">No gyro sensor connected</span>
+          <div class="gyro-meter" aria-hidden="true">
+            <span class="gyro-meter-center"></span>
+            <span class="gyro-meter-dot" id="gyroMeterDot"></span>
+          </div>
+        </div>
+        <div class="gyro-tools">
+          <button type="button" class="gyro-chip hidden" id="gyroPairBtn">Connect pad</button>
+          <button type="button" class="gyro-chip" id="gyroCenterBtn">Recenter</button>
+          <button type="button" class="gyro-chip" id="gyroSensBtn">Sens: Med</button>
+          <button type="button" class="gyro-chip" id="gyroInvertBtn">Flip: Off</button>
+        </div>
       </div>
       <div class="actions">
         <button class="btn btn-primary" id="resumeBtn">Resume run</button>
