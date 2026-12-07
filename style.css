@@ -439,9 +439,41 @@ html, body {
 .btn-secondary:hover { background: var(--surface-2); transform: translateY(-1px); }
 .btn-secondary:active { transform: scale(0.98); }
 
-.btn:focus-visible, .icon-btn:focus-visible, .skin-card:focus-visible, .btn-link:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
+.btn:focus-visible, .icon-btn:focus-visible, .skin-card:focus-visible, .btn-link:focus-visible, .gp-focus {
+  outline: 2.5px solid var(--gold);
+  outline-offset: 1px;
+}
+.gp-focus {
+  box-shadow: 0 0 0 3px rgba(255, 194, 61, 0.32);
+}
+
+.pad-toast {
+  position: fixed;
+  bottom: calc(var(--sab) + 18px);
+  left: 50%;
+  transform: translate(-50%, 16px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(20, 12, 6, 0.94);
+  border: 1.5px solid rgba(46, 196, 182, 0.55);
+  color: #9bf6ec;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: calc(100vw - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 45;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.pad-toast.above-dock {
+  bottom: calc(var(--sab) + 86px);
+}
+.pad-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 .btn-link {

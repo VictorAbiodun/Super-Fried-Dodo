@@ -1324,7 +1324,40 @@
       }
     }
   }
-  const buzz = (ms) => { if (save.haptics && navigator.vibrate) navigator.vibrate(ms); };
+  // Haptics: phone vibrate + Xbox/PlayStation/Stadia dual-rumble controller feedback
+  function rumblePad(ms) {
+    if (!save.haptics || !navigator.getGamepads) return;
+    const total = Array.isArray(ms) ? ms.reduce((a, b) => a + b, 0) : Number(ms) || 0;
+    if (total <= 0) return;
+    const dur = Math.max(35, Math.min(260, total * 1.4));
+    const strong = total >= 100 ? 0.85 : total >= 45 ? 0.45 : 0.14;
+    const weak = total >= 100 ? 0.9 : total >= 45 ? 0.6 : 0.3;
+    try {
+      const pads = navigator.getGamepads();
+      for (let i = 0; i < pads.length; i++) {
+        const gp = pads[i];
+        if (!gp || !gp.connected) continue;
+        if (gp.vibrationActuator && typeof gp.vibrationActuator.playEffect === 'function') {
+          gp.vibrationActuator.playEffect('dual-rumble', {
+            startDelay: 0,
+            duration: dur,
+            weakMagnitude: weak,
+            strongMagnitude: strong
+          }).catch(() => {});
+          break;
+        } else if (gp.hapticActuators && gp.hapticActuators[0] && typeof gp.hapticActuators[0].pulse === 'function') {
+          gp.hapticActuators[0].pulse(weak, dur).catch(() => {});
+          break;
+        }
+      }
+    } catch {}
+  }
+
+  const buzz = (ms) => {
+    if (!save.haptics) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+    rumblePad(ms);
+  };
 
   // ---------------------------------------------------------------------------
   // Game state
@@ -1382,8 +1415,13 @@
     tutIcon.className = 'tut-icon';
     if (stage === 0) {
       tutIcon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M4 12h16" fill="none" stroke="#ffc23d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      tutTitle.textContent = isTouch ? 'Drag to steer' : 'Drag or use Arrow keys';
-      tutSub.textContent = isTouch ? 'Slide your finger anywhere on screen to move.' : 'Drag anywhere or press Arrows / WASD to move.';
+      if (gpActive) {
+        tutTitle.textContent = 'Left Stick or D-Pad to steer';
+        tutSub.textContent = `Move left & right cleanly. Press ${gpBrand.back} to skip anytime.`;
+      } else {
+        tutTitle.textContent = isTouch ? 'Drag to steer' : 'Drag or use Arrow keys';
+        tutSub.textContent = isTouch ? 'Slide your finger anywhere on screen to move.' : 'Drag anywhere or press Arrows / WASD to move.';
+      }
     } else if (stage === 1) {
       tutIcon.className = 'tut-icon dual';
       tutIcon.innerHTML = `<img src="${getCurrencyThumb('cubes')}" alt="" /><img src="${getCurrencyThumb('cowries')}" alt="" />`;
@@ -1776,6 +1814,355 @@
   addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
   // ---------------------------------------------------------------------------
+  // Gamepad / Controller Support (Google Stadia, PS4/PS5, Xbox, Switch, Mobile Pads)
+  // ---------------------------------------------------------------------------
+  const padToast = document.getElementById('padToast');
+  let padToastTimer = 0;
+  let gpActive = false;
+  let gpIndex = -1;
+  let gpBrand = { name: 'Controller', ok: 'A', back: 'B', upg: 'X', opt: 'Start', lb: 'LB', rb: 'RB' };
+  let gpSteerX = 0, gpSteerY = 0;
+  let gpPrevBtns = [];
+  let gpNavDir = '';
+  let gpNavNextAt = 0;
+  let gpFocusIdx = 0;
+  let gpFocusedEl = null;
+
+  function detectPadBrand(id) {
+    const s = String(id || '');
+    if (/xbox|xinput|045e/i.test(s)) {
+      return { name: 'Xbox Controller', ok: 'A', back: 'B', upg: 'X', opt: 'Menu', lb: 'LB', rb: 'RB' };
+    }
+    if (/stadia|18d1/i.test(s)) {
+      return { name: 'Stadia Controller', ok: 'A', back: 'B', upg: 'X', opt: 'Menu', lb: 'L1', rb: 'R1' };
+    }
+    if (/nintendo|pro controller|joy-con|057e/i.test(s)) {
+      return { name: 'Switch Controller', ok: 'B', back: 'A', upg: 'Y', opt: '+', lb: 'L', rb: 'R' };
+    }
+    if (/playstation|dualshock|dualsense|054c|^wireless controller\b/i.test(s)) {
+      return { name: 'PlayStation Controller', ok: '✕', back: '○', upg: '□', opt: 'Options', lb: 'L1', rb: 'R1' };
+    }
+    return { name: 'Game Controller', ok: 'A', back: 'B', upg: 'X', opt: 'Start', lb: 'LB', rb: 'RB' };
+  }
+
+  function hidePadToast() {
+    if (!padToast) return;
+    clearTimeout(padToastTimer);
+    padToast.classList.remove('show', 'above-dock');
+  }
+
+  function showPadToast(msg, aboveDock = false) {
+    if (!padToast) return;
+    padToast.textContent = msg;
+    padToast.classList.toggle('above-dock', aboveDock);
+    padToast.classList.add('show');
+    clearTimeout(padToastTimer);
+    padToastTimer = setTimeout(() => padToast.classList.remove('show', 'above-dock'), 3200);
+  }
+
+  function updateControlsHintText() {
+    const el = document.querySelector('.controls-hint');
+    if (!el) return;
+    if (gpActive) {
+      el.textContent = `${gpBrand.name}: Stick / D-Pad to steer · ${gpBrand.ok} select · ${gpBrand.opt} pause.`;
+    } else if (matchMedia('(pointer: coarse)').matches) {
+      el.textContent = 'Drag anywhere on the screen to steer.';
+    } else {
+      el.textContent = 'Drag anywhere to steer. Keyboard: arrows or WASD.';
+    }
+  }
+
+  function clearGpFocus() {
+    if (gpFocusedEl) {
+      gpFocusedEl.classList.remove('gp-focus');
+      gpFocusedEl = null;
+    }
+  }
+
+  function setGpFocusEl(el) {
+    if (gpFocusedEl === el) return;
+    clearGpFocus();
+    if (el) {
+      gpFocusedEl = el;
+      el.classList.add('gp-focus');
+      if (typeof el.scrollIntoView === 'function') {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {}
+      }
+    }
+  }
+
+  // Clear controller focus ring if the player touches or uses a mouse
+  ['pointerdown', 'touchstart'].forEach((ev) => {
+    addEventListener(ev, clearGpFocus, { passive: true });
+  });
+
+  function getActiveGamepad() {
+    if (!navigator.getGamepads) return null;
+    let pads;
+    try { pads = navigator.getGamepads(); } catch { return null; }
+    if (!pads) return null;
+    if (gpIndex >= 0 && pads[gpIndex] && pads[gpIndex].connected) return pads[gpIndex];
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) {
+        gpIndex = i;
+        return pads[i];
+      }
+    }
+    return null;
+  }
+
+  addEventListener('gamepadconnected', (e) => {
+    const gp = e.gamepad;
+    gpIndex = gp.index;
+    gpActive = true;
+    gpBrand = detectPadBrand(gp.id);
+    gpPrevBtns = [];
+    updateControlsHintText();
+    showPadToast(`${gpBrand.name} connected · ${gpBrand.ok} to start`);
+    if (tutActive && tutStage === 0) setTutStage(0);
+  });
+
+  addEventListener('gamepaddisconnected', (e) => {
+    if (e.gamepad && e.gamepad.index === gpIndex) gpIndex = -1;
+    const other = getActiveGamepad();
+    if (!other) {
+      gpActive = false;
+      gpSteerX = 0; gpSteerY = 0;
+      gpPrevBtns = [];
+      clearGpFocus();
+      updateControlsHintText();
+      if (mode === 'play') togglePause();
+      showPadToast('Controller disconnected');
+    }
+  });
+
+  function readStickVector(ax, ay) {
+    const dead = 0.16;
+    const mag = Math.hypot(ax, ay);
+    if (mag <= dead) return [0, 0];
+    const norm = Math.min(1, (mag - dead) / (1 - dead));
+    const curved = Math.pow(norm, 1.35);
+    return [(ax / mag) * curved, (ay / mag) * curved];
+  }
+
+  function gpMenuItems(screenName) {
+    if (screenName === 'title') {
+      return ['startBtn', 'kitchenBtn', 'boardBtn', 'tutBtn', 'installBtn']
+        .map((id) => document.getElementById(id))
+        .filter((el) => el && !el.classList.contains('hidden'));
+    }
+    if (screenName === 'pause') {
+      return [
+        document.getElementById('resumeBtn'),
+        document.getElementById('pauseTutBtn'),
+        document.getElementById('quitBtn'),
+        document.getElementById('soundToggle')?.closest('.toggle'),
+        document.getElementById('hapticsToggle')?.closest('.toggle')
+      ].filter((el) => el && !el.classList.contains('hidden'));
+    }
+    if (screenName === 'over') {
+      return ['retryBtn', 'overKitchenBtn', 'overBoardBtn']
+        .map((id) => document.getElementById(id))
+        .filter((el) => el && !el.classList.contains('hidden'));
+    }
+    if (screenName === 'revive') {
+      return ['reviveBtn', 'reviveSkipBtn']
+        .map((id) => document.getElementById(id))
+        .filter((el) => el && !el.classList.contains('hidden'));
+    }
+    if (screenName === 'kitchen') {
+      if (currentShopTab === 'loadout') return Array.from(loadoutListEl.querySelectorAll('.upgrade-card'));
+      if (currentShopTab === 'upgrades') return Array.from(upgradeBox.querySelectorAll('.upgrade-card'));
+    }
+    return [];
+  }
+
+  function handleGamepadNav(dir) {
+    const scr = activeScreen;
+    if (!scr) return;
+    if (scr === 'kitchen' && currentShopTab === 'skins') {
+      if (dir === 'left') previewIdx = (previewIdx - 1 + SKINS.length) % SKINS.length;
+      else if (dir === 'right') previewIdx = (previewIdx + 1) % SKINS.length;
+      else if (dir === 'up') previewIdx = (previewIdx - 3 + SKINS.length) % SKINS.length;
+      else if (dir === 'down') previewIdx = (previewIdx + 3) % SKINS.length;
+      tone(520, 'sine', 0.05, 0.04);
+      renderKitchen();
+      return;
+    }
+    if (scr === 'board') {
+      const delta = dir === 'up' ? -110 : dir === 'down' ? 110 : 0;
+      if (delta) boardList.scrollBy({ top: delta, behavior: 'smooth' });
+      return;
+    }
+    const items = gpMenuItems(scr);
+    if (!items.length) return;
+    const stepDir = (dir === 'down' || dir === 'right') ? 1 : -1;
+    gpFocusIdx = (gpFocusIdx + stepDir + items.length) % items.length;
+    setGpFocusEl(items[gpFocusIdx]);
+    tone(520, 'sine', 0.04, 0.03);
+  }
+
+  function handleGamepadAction(action) {
+    unlockAudio(true);
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+      if (action === 'back') document.activeElement.blur();
+      return;
+    }
+    if (mode === 'play') {
+      if (action === 'start') togglePause();
+      else if (action === 'back' && tutActive) finishTutorial(true);
+      return;
+    }
+    const scr = activeScreen;
+    if (scr === 'revive') {
+      if (action === 'back') { declineRevive(); return; }
+      if (action === 'ok') {
+        const items = gpMenuItems('revive');
+        const target = gpFocusedEl && items.includes(gpFocusedEl) ? gpFocusedEl : document.getElementById('reviveBtn');
+        if (target) target.click();
+      }
+      return;
+    }
+    if (scr === 'pause') {
+      if (action === 'back' || action === 'start') { togglePause(); return; }
+      if (action === 'ok') {
+        const items = gpMenuItems('pause');
+        const target = gpFocusedEl && items.includes(gpFocusedEl) ? gpFocusedEl : document.getElementById('resumeBtn');
+        if (target) target.click();
+      }
+      return;
+    }
+    if (scr === 'title') {
+      if (action === 'start') { startRun(false); return; }
+      if (action === 'y') { openKitchen(); return; }
+      if (action === 'x') { openBoard(false); return; }
+      if (action === 'ok') {
+        const items = gpMenuItems('title');
+        const target = gpFocusedEl && items.includes(gpFocusedEl) ? gpFocusedEl : document.getElementById('startBtn');
+        if (target) target.click();
+      }
+      return;
+    }
+    if (scr === 'over') {
+      if (action === 'start') { startRun(false); return; }
+      if (action === 'y') { openKitchen(); return; }
+      if (action === 'x') { openBoard(false); return; }
+      if (action === 'back') { toTitle(); return; }
+      if (action === 'ok') {
+        const items = gpMenuItems('over');
+        const target = gpFocusedEl && items.includes(gpFocusedEl) ? gpFocusedEl : document.getElementById('retryBtn');
+        if (target) target.click();
+      }
+      return;
+    }
+    if (scr === 'kitchen') {
+      if (action === 'back') { toTitle(); return; }
+      if (action === 'start') { startRun(false); return; }
+      if (action === 'lb' || action === 'rb') {
+        const tabs = ['skins', 'loadout', 'upgrades'];
+        const nextIdx = (tabs.indexOf(currentShopTab) + (action === 'rb' ? 1 : -1) + tabs.length) % tabs.length;
+        setShopTab(tabs[nextIdx]);
+        tone(520, 'sine', 0.05, 0.04);
+        gpFocusIdx = 0;
+        const items = gpMenuItems('kitchen');
+        setGpFocusEl(currentShopTab === 'skins' ? skinGrid.children[previewIdx] : (items[0] || null));
+        return;
+      }
+      if (currentShopTab === 'skins') {
+        if (action === 'ok') stageActionBtn.click();
+        else if (action === 'x' && !stageUpgradeBtn.classList.contains('hidden')) stageUpgradeBtn.click();
+      } else if (action === 'ok') {
+        const items = gpMenuItems('kitchen');
+        const target = gpFocusedEl && items.includes(gpFocusedEl) ? gpFocusedEl : items[0];
+        if (target) target.click();
+      }
+      return;
+    }
+    if (scr === 'board') {
+      if (action === 'back') { toTitle(); return; }
+      if (action === 'x') { openBoard(true); return; }
+      if (action === 'ok' || action === 'start') { startRun(false); return; }
+    }
+  }
+
+  function pollGamepad(now) {
+    const gp = getActiveGamepad();
+    if (!gp) {
+      gpSteerX = 0; gpSteerY = 0;
+      return;
+    }
+    if (!gpActive) {
+      gpActive = true;
+      gpBrand = detectPadBrand(gp.id);
+      updateControlsHintText();
+    }
+
+    const btns = gp.buttons || [];
+    const down = (i) => Boolean(btns[i] && (btns[i].pressed || btns[i].value > 0.5));
+    const justPressed = (i) => down(i) && !gpPrevBtns[i];
+
+    // Analog steering: Left Stick (0,1), falling back to Right Stick (2,3) + D-Pad (12..15)
+    let [sx, sy] = readStickVector(gp.axes?.[0] || 0, gp.axes?.[1] || 0);
+    if (sx === 0 && sy === 0 && gp.axes && gp.axes.length >= 4) {
+      [sx, sy] = readStickVector(gp.axes[2] || 0, gp.axes[3] || 0);
+    }
+    let dUp = down(12), dDown = down(13), dLeft = down(14), dRight = down(15);
+    if (gp.mapping !== 'standard' && !dUp && !dDown && !dLeft && !dRight && gp.axes && gp.axes.length >= 8) {
+      if (gp.axes[6] < -0.5) dLeft = true;
+      else if (gp.axes[6] > 0.5) dRight = true;
+      if (gp.axes[7] < -0.5) dUp = true;
+      else if (gp.axes[7] > 0.5) dDown = true;
+    }
+    let dx = sx, dy = sy;
+    if (dLeft) dx = -1;
+    else if (dRight) dx = 1;
+    if (dUp) dy = -1;
+    else if (dDown) dy = 1;
+    // Normalize diagonal D-Pad input so diagonal isn't faster than cardinal
+    if ((dLeft || dRight) && (dUp || dDown)) { dx *= 0.7071; dy *= 0.7071; }
+    gpSteerX = dx;
+    gpSteerY = dy;
+
+    // Edge-triggered button actions (standard W3C Gamepad mapping: Stadia / PS4 / PS5 / Xbox)
+    if (justPressed(0)) handleGamepadAction('ok');       // A / Cross
+    else if (justPressed(1)) handleGamepadAction('back'); // B / Circle
+    else if (justPressed(2)) handleGamepadAction('x');    // X / Square
+    else if (justPressed(3)) handleGamepadAction('y');    // Y / Triangle
+    else if (justPressed(4)) handleGamepadAction('lb');   // LB / L1
+    else if (justPressed(5)) handleGamepadAction('rb');   // RB / R1
+    else if (justPressed(9) || justPressed(8)) handleGamepadAction('start'); // Start / Options / Menu
+
+    // Menu directional navigation with crisp repeat delay
+    if (mode !== 'play') {
+      let dir = '';
+      if (dUp || sy < -0.55) dir = 'up';
+      else if (dDown || sy > 0.55) dir = 'down';
+      else if (dLeft || sx < -0.55) dir = 'left';
+      else if (dRight || sx > 0.55) dir = 'right';
+
+      if (dir) {
+        if (dir !== gpNavDir) {
+          gpNavDir = dir;
+          gpNavNextAt = now + 310;
+          handleGamepadNav(dir);
+        } else if (now >= gpNavNextAt) {
+          gpNavNextAt = now + 135;
+          handleGamepadNav(dir);
+        }
+      } else {
+        gpNavDir = '';
+      }
+    } else {
+      gpNavDir = '';
+    }
+
+    // Snapshot button states for next frame's edge detection
+    const len = btns.length;
+    if (gpPrevBtns.length !== len) gpPrevBtns = new Array(len).fill(false);
+    for (let i = 0; i < len; i++) gpPrevBtns[i] = down(i);
+  }
+
+  // ---------------------------------------------------------------------------
   // Update (one fixed 1/60 s step)
   // ---------------------------------------------------------------------------
   function step() {
@@ -1818,13 +2205,18 @@
 
     timeAlive++;
 
-    // keyboard
+    // keyboard + gamepad analog/D-pad steering
     const k = 7.5 * U;
     let kx = 0, ky = 0;
     if (keys.arrowleft || keys.a) kx -= k;
     if (keys.arrowright || keys.d) kx += k;
     if (keys.arrowup || keys.w) ky -= k;
     if (keys.arrowdown || keys.s) ky += k;
+    if (gpSteerX || gpSteerY) {
+      const gpSp = 9.0 * U;
+      kx += gpSteerX * gpSp;
+      ky += gpSteerY * gpSp;
+    }
     if (kx || ky) {
       player.x += kx; player.y += ky; player.vx = kx;
       if (tutActive) tutMoved += Math.hypot(kx, ky);
@@ -2924,6 +3316,7 @@
   const STEP = 1000 / 60;
   let acc = 0, lastT = performance.now();
   function frame(now) {
+    pollGamepad(now);
     let dt = now - lastT;
     lastT = now;
     if (dt > 250) dt = 250; // tab was asleep
@@ -2949,11 +3342,21 @@
     revive: document.getElementById('reviveScreen'),
     over: document.getElementById('overScreen')
   };
+  let activeScreen = 'title';
   function show(name) {
+    if (activeScreen === 'kitchen' && name !== 'kitchen') hidePadToast();
+    activeScreen = name || null;
+    gpFocusIdx = 0;
+    clearGpFocus();
     for (const [k, el] of Object.entries(screens)) el.classList.toggle('hidden', k !== name);
     if (name) {
       const btn = screens[name].querySelector('.btn-primary');
       if (btn && matchMedia('(pointer: fine)').matches) btn.focus({ preventScroll: true });
+      if (gpActive) {
+        const items = gpMenuItems(name);
+        if (name === 'kitchen' && currentShopTab === 'skins') setGpFocusEl(skinGrid.children[previewIdx]);
+        else if (items[0]) setGpFocusEl(items[0]);
+      }
     }
   }
 
@@ -3673,8 +4076,10 @@
   const upgradesPane = document.getElementById('upgradesPane');
 
   let previewIdx = 0;
+  let currentShopTab = 'skins';
 
   function setShopTab(tab) {
+    currentShopTab = tab;
     const map = [
       ['skins', tabSkins, skinsPane],
       ['loadout', tabLoadout, loadoutPane],
@@ -4018,6 +4423,17 @@
     skinGrid.appendChild(frag);
 
     updateStageMeta();
+    if (gpActive && activeScreen === 'kitchen') {
+      if (currentShopTab === 'skins') {
+        setGpFocusEl(skinGrid.children[previewIdx] || null);
+      } else {
+        const items = gpMenuItems('kitchen');
+        if (items.length) {
+          gpFocusIdx = Math.min(gpFocusIdx, items.length - 1);
+          setGpFocusEl(items[gpFocusIdx]);
+        }
+      }
+    }
   }
 
   stageUpgradeBtn.addEventListener('click', () => {
@@ -4079,6 +4495,9 @@
     setShopTab('skins');
     renderKitchen();
     show('kitchen');
+    if (gpActive) {
+      showPadToast(`${gpBrand.lb}/${gpBrand.rb} tabs · ${gpBrand.ok} equip · ${gpBrand.upg} upgrade · ${gpBrand.opt} play`, true);
+    }
   }
 
   // Buttons
@@ -4170,7 +4589,7 @@
   });
   if (isIOS && !standalone) document.getElementById('iosHint').hidden = false;
   if (isAndroid && !standalone && !deferredPrompt) androidHint.hidden = false;
-  if (matchMedia('(pointer: coarse)').matches) document.querySelector('.controls-hint').textContent = 'Drag anywhere on the screen to steer.';
+  updateControlsHintText();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
@@ -4199,6 +4618,8 @@
     get skinLevel() { return skinLevel(save.skin); },
     get loadout() { return activeLoadout(); },
     get tutorial() { return { active: tutActive, stage: tutStage, done: save.tutDone }; },
+    get gamepad() { return { active: gpActive, brand: gpBrand.name, steerX: gpSteerX, steerY: gpSteerY }; },
+    get playerPos() { return player ? { x: Math.round(player.x), y: Math.round(player.y) } : null; },
     get bgm() {
       return {
         waveIdx: bgmWaveIdx,
