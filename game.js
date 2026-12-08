@@ -17,7 +17,8 @@
       sound: true, haptics: true, runs: 0,
       gyro: false, gyroSens: 'med', gyroInvert: false,
       username: '', pin: '',
-      pepperLvl: 0, emuLvl: 0, partyLvl: 0
+      pepperLvl: 0, emuLvl: 0, partyLvl: 0,
+      economyVersion: 1
     },
     old ? { best: old.bestScore || 0, cowries: old.totalCowries || 0 } : {},
     JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
@@ -34,6 +35,20 @@
   if (typeof save.tutDone !== 'boolean') {
     save.tutDone = Boolean(save.runs > 0 || save.best > 0);
   }
+  // Economy v2 reset: revert all pre-rebalance purchases while keeping wallet (Cubes & Cowries) and scores
+  const ECONOMY_VERSION = 2;
+  if ((Number(save.economyVersion) || 1) < ECONOMY_VERSION) {
+    save.unlocked = ['dodo'];
+    save.skin = 'dodo';
+    save.skinLevels = {};
+    save.attachments = [];
+    save.loadout = [];
+    save.pepperLvl = 0;
+    save.emuLvl = 0;
+    save.partyLvl = 0;
+    save.economyVersion = ECONOMY_VERSION;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  }
   // One-time rollback of Doma's pre-rebalance 70,846 multi-shield score back to 47,732
   if ((save.username || '').trim().toLowerCase() === 'doma' && save.best === 70846) {
     save.best = 47732;
@@ -41,9 +56,9 @@
   }
 
   // Everyday Power-Up upgrades are bought with Dodo Cubes (Coins)
-  const PEPPER_COSTS = [120, 260, 480, 800, 1250];
-  const EMU_COSTS = [140, 300, 540, 880, 1350];
-  const PARTY_COSTS = [160, 340, 600, 960, 1450];
+  const PEPPER_COSTS = [1500, 3800, 8000, 15000, 28000];
+  const EMU_COSTS = [1800, 4400, 9200, 17000, 32000];
+  const PARTY_COSTS = [2200, 5200, 11000, 20000, 36000];
   const pepperMax = () => 300 + (save.pepperLvl || 0) * 120; // 5s -> 15s
   const emuMax = () => 360 + (save.emuLvl || 0) * 96;       // 6s -> 14s
   const partyMax = () => 480 + (save.partyLvl || 0) * 96;   // 8s -> 16s
@@ -52,154 +67,289 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------------------------------------------------------------------------
-  // Content: 9 Upgradeable Plantain Ships (Lv. 1 -> Lv. 3 Balanced Progression)
+  // Content: 18 Upgradeable Plantain Ships (Lv. 1 -> Lv. 3 Long-Term Progression)
   // ---------------------------------------------------------------------------
   const SKINS = [
     {
       id: 'dodo', name: 'Golden Dodo', tag: 'Street Classic',
-      desc: 'Classic sweet fried plantain.',
+      desc: 'Classic sweet fried plantain with a lucky golden crust.',
       cost: 0, currency: 'cubes',
       levels: [
-        { slots: 1, label: 'Balanced street flyer' },
-        { slots: 1, cubeBonusChance: 0.1, label: '+10% bonus Dodo Cube chance' },
-        { slots: 1, cubeBonusChance: 0.2, label: '+20% bonus Dodo Cube chance' }
+        { slots: 1, cubeBonusChance: 0.05, label: '+5% bonus Dodo Cube chance' },
+        { slots: 1, cubeBonusChance: 0.15, label: '+15% bonus Dodo Cube chance' },
+        { slots: 1, cubeBonusChance: 0.28, scoreMult: 1.05, label: '+28% bonus Cubes & +5% score' }
       ],
       upCosts: [
-        { cost: 250, currency: 'cubes' },
-        { cost: 600, currency: 'cubes' }
+        { cost: 1800, currency: 'cubes' },
+        { cost: 4500, currency: 'cubes' }
       ],
       core: '#ffe27a', mid: '#f5a524', rim: '#8a3a0a', trail: '#ffc23d', spots: 'rgba(150,60,8,0.55)'
     },
     {
       id: 'boli', name: 'Roasted Boli', tag: 'Smoky Charcoal',
-      desc: 'Charcoal-grilled crescent, leaves embers.',
-      cost: 180, currency: 'cubes',
+      desc: 'Charcoal-grilled crescent that burns hot on Nitro & smashes.',
+      cost: 1500, currency: 'cubes',
       levels: [
-        { maxShields: 1, slots: 1, label: 'Shield cap: 1 (upgrade to stack Shields)' },
-        { maxShields: 2, slots: 1, label: 'Multi-Shield: carry up to 2 Shields' },
-        { maxShields: 3, slots: 1, label: 'Multi-Shield: carry up to 3 Shields' }
+        { nitroBonus: 45, smashMult: 1.10, slots: 1, label: '+0.75s Nitro & +10% smash pts' },
+        { nitroBonus: 90, smashMult: 1.22, slots: 1, label: '+1.5s Nitro & +22% smash pts' },
+        { nitroBonus: 150, smashMult: 1.35, slots: 1, label: '+2.5s Nitro & +35% smash pts' }
       ],
       upCosts: [
-        { cost: 450, currency: 'cubes' },
-        { cost: 950, currency: 'cubes' }
+        { cost: 3200, currency: 'cubes' },
+        { cost: 7500, currency: 'cubes' }
       ],
       core: '#f7cf7a', mid: '#cf7f2e', rim: '#3a1808', trail: '#ff6a1a', spots: 'rgba(30,12,4,0.7)', grill: true
     },
     {
       id: 'kpekere', name: 'Kpekere Chip', tag: 'Crispy Chip',
       desc: 'Thin, crunchy wavy-cut plantain chip.',
-      cost: 320, currency: 'cubes',
+      cost: 2800, currency: 'cubes',
       levels: [
         { hitboxScale: 0.92, slots: 1, label: 'Razor Thin: 8% smaller hitbox' },
         { hitboxScale: 0.86, slots: 1, label: 'Razor Thin: 14% smaller hitbox' },
         { hitboxScale: 0.80, slots: 1, label: 'Razor Thin: 20% smaller hitbox' }
       ],
       upCosts: [
-        { cost: 420, currency: 'cubes' },
-        { cost: 850, currency: 'cubes' }
+        { cost: 4500, currency: 'cubes' },
+        { cost: 9500, currency: 'cubes' }
       ],
       core: '#fff3b8', mid: '#f0cf5e', rim: '#b27b1c', trail: '#fff07a', spots: 'rgba(170,110,20,0.45)', thin: true
     },
     {
       id: 'zobo', name: 'Zobo Glazed', tag: 'Hibiscus Glaze',
       desc: 'Glossy crimson hibiscus glaze & red trail.',
-      cost: 500, currency: 'cubes',
+      cost: 4800, currency: 'cubes',
       levels: [
         { magnetR: 65, slots: 1, label: 'Sweet Pull: light Cube magnet' },
         { magnetR: 95, slots: 1, label: 'Sweet Pull: medium Cube magnet' },
-        { magnetR: 130, slots: 1, label: 'Sweet Pull: strong Cube magnet' }
+        { magnetR: 135, slots: 1, label: 'Sweet Pull: strong Cube magnet' }
       ],
       upCosts: [
-        { cost: 500, currency: 'cubes' },
-        { cost: 950, currency: 'cubes' }
+        { cost: 6200, currency: 'cubes' },
+        { cost: 13000, currency: 'cubes' }
       ],
       core: '#ffcf86', mid: '#e0673a', rim: '#7a0f24', trail: '#e5383b', spots: 'rgba(120,10,30,0.55)', glaze: true
     },
     {
       id: 'eagles', name: 'Green-White-Green', tag: 'Match Day',
       desc: 'Match-day dodo trimmed in national colours.',
-      cost: 750, currency: 'cubes',
+      cost: 7500, currency: 'cubes',
       levels: [
-        { comboMult: 1.2, slots: 1, label: '+20% near-miss combo time' },
-        { comboMult: 1.4, slots: 1, label: '+40% near-miss combo time' },
-        { comboMult: 1.6, slots: 2, label: '+60% combo time & 2 Loadout Slots' }
+        { comboMult: 1.25, slots: 1, label: '+25% near-miss combo time' },
+        { comboMult: 1.45, slots: 1, label: '+45% near-miss combo time' },
+        { comboMult: 1.70, slots: 2, label: '+70% combo time & 2 Loadout Slots' }
       ],
       upCosts: [
-        { cost: 550, currency: 'cubes' },
-        { cost: 1000, currency: 'cubes' }
+        { cost: 8500, currency: 'cubes' },
+        { cost: 16500, currency: 'cubes' }
       ],
       core: '#ffe27a', mid: '#f5a524', rim: '#0b6b3a', trail: '#1fa15a', spots: 'rgba(150,60,8,0.5)', flag: true
     },
     {
       id: 'ata', name: 'Ata Rodo Dodo', tag: 'Pepper Sauce',
       desc: 'Tossed in fiery scotch-bonnet sauce.',
-      cost: 1100, currency: 'cubes',
+      cost: 11000, currency: 'cubes',
       levels: [
         { pepperBonus: 90, smashMult: 1.15, slots: 1, label: '+1.5s Pepper & +15% smash pts' },
-        { pepperBonus: 150, smashMult: 1.3, slots: 1, label: '+2.5s Pepper & +30% smash pts' },
-        { pepperBonus: 240, smashMult: 1.5, slots: 2, label: '+4s Pepper, +50% smash & 2 Slots' }
+        { pepperBonus: 165, smashMult: 1.32, slots: 1, label: '+2.75s Pepper & +32% smash pts' },
+        { pepperBonus: 255, smashMult: 1.55, slots: 2, label: '+4.25s Pepper, +55% smash & 2 Slots' }
       ],
       upCosts: [
-        { cost: 650, currency: 'cubes' },
-        { cost: 1200, currency: 'cubes' }
+        { cost: 11000, currency: 'cubes' },
+        { cost: 22000, currency: 'cubes' }
       ],
       core: '#ffc46a', mid: '#e2541c', rim: '#5a1206', trail: '#ff3b2f', spots: 'rgba(200,20,10,0.75)', glaze: true
     },
     {
       id: 'ikire', name: 'Dodo Ikire', tag: 'Osun Delicacy',
       desc: 'Deeply caramelized over-ripe spicy dodo.',
-      cost: 12, currency: 'cowries',
+      cost: 30, currency: 'cowries',
       levels: [
-        { cubeBonusChance: 0.25, slots: 1, label: '+25% bonus Dodo Cube chance' },
-        { cubeBonusChance: 0.55, slots: 1, label: '+55% bonus Dodo Cube chance' },
+        { cubeBonusChance: 0.30, slots: 1, label: '+30% bonus Dodo Cube chance' },
+        { cubeBonusChance: 0.60, slots: 1, label: '+60% bonus Dodo Cube chance' },
         { cubeMult: 2, slots: 2, label: '2x Dodo Cubes & 2 Loadout Slots' }
       ],
       upCosts: [
-        { cost: 700, currency: 'cubes' },
-        { cost: 12, currency: 'cowries' }
+        { cost: 14000, currency: 'cubes' },
+        { cost: 35, currency: 'cowries' }
       ],
       core: '#ffbe55', mid: '#b84a0c', rim: '#2b0d02', trail: '#ff7a1a', spots: 'rgba(40,10,2,0.8)'
     },
     {
       id: 'gizdodo', name: 'Gizdodo', tag: 'Party Legend',
       desc: 'Small-chops favourite in rich pepper glaze.',
-      cost: 20, currency: 'cowries',
+      cost: 45, currency: 'cowries',
       levels: [
         { scoreMult: 1.08, slots: 1, label: '+8% score multiplier' },
-        { scoreMult: 1.14, slots: 1, label: '+14% score multiplier' },
-        { startShield: 1, scoreMult: 1.18, slots: 2, label: 'Start shielded, +18% score & 2 Slots' }
+        { scoreMult: 1.15, slots: 1, label: '+15% score multiplier' },
+        { startShield: 1, scoreMult: 1.20, slots: 2, label: 'Start shielded, +20% score & 2 Slots' }
       ],
       upCosts: [
-        { cost: 850, currency: 'cubes' },
-        { cost: 16, currency: 'cowries' }
+        { cost: 16500, currency: 'cubes' },
+        { cost: 45, currency: 'cowries' }
       ],
       core: '#ffd166', mid: '#d94814', rim: '#611008', trail: '#ff4d2e', spots: 'rgba(130,20,10,0.75)', glaze: true
     },
     {
       id: 'frittata', name: 'Plantain Frittata', tag: 'Brunch Crown',
-      desc: 'Baked golden slice crowned with bell peppers.',
-      cost: 32, currency: 'cowries',
+      desc: 'Baked golden slice crowned with bell peppers. First 2-Shield ship.',
+      cost: 65, currency: 'cowries',
       levels: [
         { maxShields: 1, scoreMult: 1.10, slots: 2, label: '+10% score & 2 Loadout Slots' },
-        { maxShields: 1, magnetR: 80, scoreMult: 1.15, slots: 2, label: 'Magnet + 15% score & 2 Slots' },
+        { maxShields: 1, magnetR: 80, scoreMult: 1.15, slots: 2, label: 'Magnet, +15% score & 2 Slots' },
         { maxShields: 2, magnetR: 95, scoreMult: 1.20, slots: 2, label: 'Carry 2 Shields, Magnet & +20% score' }
       ],
       upCosts: [
-        { cost: 1000, currency: 'cubes' },
-        { cost: 20, currency: 'cowries' }
+        { cost: 20000, currency: 'cubes' },
+        { cost: 60, currency: 'cowries' }
       ],
       core: '#fff2a6', mid: '#f2b705', rim: '#218344', trail: '#ffe066', spots: 'rgba(220,45,35,0.7)'
+    },
+    {
+      id: 'masa', name: 'Plantain Masa', tag: 'Northern Puff',
+      desc: 'Fluffy golden plantain cake that stretches Palm Wine slow-mo.',
+      cost: 16000, currency: 'cubes',
+      levels: [
+        { emuBonus: 90, hitboxScale: 0.94, slots: 1, label: '+1.5s Palm Wine & 6% smaller hitbox' },
+        { emuBonus: 165, hitboxScale: 0.90, slots: 2, label: '+2.75s Palm Wine, 10% slim & 2 Slots' },
+        { emuBonus: 240, hitboxScale: 0.86, slots: 2, label: '+4s Palm Wine, 14% slim & 2 Slots' }
+      ],
+      upCosts: [
+        { cost: 18000, currency: 'cubes' },
+        { cost: 32000, currency: 'cubes' }
+      ],
+      core: '#fff0b3', mid: '#e8a838', rim: '#7c4712', trail: '#ffd966', spots: 'rgba(130,70,15,0.55)', masa: true
+    },
+    {
+      id: 'suya', name: 'Suya-Spiced Dodo', tag: 'Yaji Skewer',
+      desc: 'Dusted in fiery yaji spice for explosive Pepper & Nitro bursts.',
+      cost: 24000, currency: 'cubes',
+      levels: [
+        { pepperBonus: 120, nitroBonus: 60, slots: 2, label: '+2s Pepper, +1s Nitro & 2 Slots' },
+        { pepperBonus: 180, nitroBonus: 105, smashMult: 1.30, slots: 2, label: '+3s Pepper, +1.75s Nitro & +30% smash' },
+        { pepperBonus: 270, nitroBonus: 150, smashMult: 1.60, slots: 2, label: '+4.5s Pepper, +2.5s Nitro & +60% smash' }
+      ],
+      upCosts: [
+        { cost: 24000, currency: 'cubes' },
+        { cost: 42000, currency: 'cubes' }
+      ],
+      core: '#ffb84d', mid: '#b84214', rim: '#3d1004', trail: '#ff5722', spots: 'rgba(210,55,15,0.8)', suya: true
+    },
+    {
+      id: 'efo', name: 'Efo-Glazed Dodo', tag: 'Emerald Stew',
+      desc: 'Tossed in rich emerald efo riro that extends Party power-ups.',
+      cost: 80, currency: 'cowries',
+      levels: [
+        { partyBonus: 90, magnetR: 75, slots: 2, label: '+1.5s Jollof/Garri & light Magnet' },
+        { partyBonus: 165, magnetR: 110, slots: 2, label: '+2.75s Jollof/Garri & med Magnet' },
+        { partyBonus: 240, magnetR: 145, scoreMult: 1.15, slots: 2, label: '+4s Party, strong Magnet & +15% score' }
+      ],
+      upCosts: [
+        { cost: 26000, currency: 'cubes' },
+        { cost: 70, currency: 'cowries' }
+      ],
+      core: '#ffe88a', mid: '#c48f1d', rim: '#0d4a26', trail: '#2ec474', spots: 'rgba(15,110,55,0.75)', efo: true
+    },
+    {
+      id: 'coconut', name: 'Coconut Fried Dodo', tag: 'Coastal Crisp',
+      desc: 'Toasted coconut crust blessed with coastal Cowrie fortune.',
+      cost: 100, currency: 'cowries',
+      levels: [
+        { cowrieLuck: 0.20, cubeBonusChance: 0.35, slots: 2, label: '+20% Cowrie luck & +35% bonus Cubes' },
+        { cowrieLuck: 0.35, cubeBonusChance: 0.65, slots: 2, label: '+35% Cowrie luck & +65% bonus Cubes' },
+        { cowrieLuck: 0.50, cubeMult: 2, magnetR: 90, slots: 2, label: '+50% Cowrie luck, 2x Cubes & Magnet' }
+      ],
+      upCosts: [
+        { cost: 30000, currency: 'cubes' },
+        { cost: 85, currency: 'cowries' }
+      ],
+      core: '#fffaf0', mid: '#e8c47a', rim: '#7a4f1b', trail: '#fff0c2', spots: 'rgba(255,250,240,0.85)', coconut: true
+    },
+    {
+      id: 'honey', name: 'Honey-Balsamic Dodo', tag: 'Amber Reserve',
+      desc: 'Velvet dark-amber glaze built for massive combo score multipliers.',
+      cost: 125, currency: 'cowries',
+      levels: [
+        { scoreMult: 1.16, comboMult: 1.30, slots: 2, label: '+16% score & +30% combo time' },
+        { scoreMult: 1.24, comboMult: 1.50, slots: 2, label: '+24% score & +50% combo time' },
+        { scoreMult: 1.32, comboMult: 1.75, partyBonus: 120, slots: 2, label: '+32% score, +75% combo & +2s Party' }
+      ],
+      upCosts: [
+        { cost: 35000, currency: 'cubes' },
+        { cost: 105, currency: 'cowries' }
+      ],
+      core: '#ffd97d', mid: '#9e4710', rim: '#2a0b04', trail: '#f4a261', spots: 'rgba(255,200,80,0.65)', honey: true
+    },
+    {
+      id: 'abacha', name: 'Abacha Medley', tag: 'Enugu Street',
+      desc: 'Ultra-nimble palm-oil street racer with 3 Loadout Slots at max.',
+      cost: 150, currency: 'cowries',
+      levels: [
+        { hitboxScale: 0.86, nitroBonus: 90, slots: 2, label: '14% smaller hitbox & +1.5s Nitro' },
+        { hitboxScale: 0.82, nitroBonus: 135, comboMult: 1.35, slots: 2, label: '18% slim, +2.25s Nitro & +35% combo' },
+        { hitboxScale: 0.78, nitroBonus: 180, comboMult: 1.50, slots: 3, label: '22% slim, +3s Nitro & 3 Loadout Slots' }
+      ],
+      upCosts: [
+        { cost: 40000, currency: 'cubes' },
+        { cost: 125, currency: 'cowries' }
+      ],
+      core: '#ffe07d', mid: '#e85d04', rim: '#6a1204', trail: '#ff8811', spots: 'rgba(255,235,160,0.7)', abacha: true
+    },
+    {
+      id: 'jollof_dodo', name: 'Party Jollof Dodo', tag: 'Smoky Pot',
+      desc: 'Bottom-pot smoky legend that multiplies Cubes, Party time & score.',
+      cost: 180, currency: 'cowries',
+      levels: [
+        { cubeMult: 2, partyBonus: 120, slots: 2, label: '2x Dodo Cubes & +2s Jollof/Garri' },
+        { cubeMult: 2, partyBonus: 180, scoreMult: 1.18, slots: 2, label: '2x Cubes, +3s Party & +18% score' },
+        { cubeMult: 2, cubeBonusChance: 0.40, partyBonus: 240, scoreMult: 1.28, slots: 3, label: '2.4x Cubes, +4s Party, +28% score & 3 Slots' }
+      ],
+      upCosts: [
+        { cost: 48000, currency: 'cubes' },
+        { cost: 150, currency: 'cowries' }
+      ],
+      core: '#ffc86b', mid: '#d63b14', rim: '#540d04', trail: '#ff4d24', spots: 'rgba(180,25,10,0.8)', jollof: true
+    },
+    {
+      id: 'asun', name: 'Royal Asun Dodo', tag: 'Peppered Crown',
+      desc: 'Charred peppered powerhouse with armor, slow-mo & heavy smashes.',
+      cost: 215, currency: 'cowries',
+      levels: [
+        { startShield: 1, pepperBonus: 150, smashMult: 1.40, slots: 2, label: 'Start shielded, +2.5s Pepper & +40% smash' },
+        { startShield: 1, maxShields: 2, pepperBonus: 210, smashMult: 1.60, slots: 3, label: '2 Shield cap, Start shielded & 3 Slots' },
+        { startShield: 1, maxShields: 2, pepperBonus: 300, emuBonus: 150, smashMult: 1.80, scoreMult: 1.25, slots: 3, label: '2 Shields, +5s Pepper, +2.5s Emu & 3 Slots' }
+      ],
+      upCosts: [
+        { cost: 56000, currency: 'cubes' },
+        { cost: 180, currency: 'cowries' }
+      ],
+      core: '#ffd166', mid: '#8f2408', rim: '#1c0502', trail: '#ff3d00', spots: 'rgba(255,95,20,0.8)', asun: true
+    },
+    {
+      id: 'oba', name: "Oba's Golden Plantain", tag: 'Sovereign Crown',
+      desc: 'Imperial endgame relic — the only ship that natively carries 3 Shields when maxed.',
+      cost: 260, currency: 'cowries',
+      levels: [
+        { maxShields: 2, startShield: 1, scoreMult: 1.22, magnetR: 95, slots: 2, label: '2 Shields, Start shielded, Magnet & +22% score' },
+        { maxShields: 2, startShield: 1, scoreMult: 1.30, magnetR: 120, cowrieLuck: 0.25, slots: 3, label: '2 Shields, 3 Slots, +30% score & Cowrie luck' },
+        { maxShields: 3, startShield: 1, scoreMult: 1.40, magnetR: 145, cowrieLuck: 0.40, slots: 3, label: '3 Shields, Start shielded, +40% score & 3 Slots' }
+      ],
+      upCosts: [
+        { cost: 75000, currency: 'cubes' },
+        { cost: 240, currency: 'cowries' }
+      ],
+      core: '#fff6b8', mid: '#f5b800', rim: '#6b3600', trail: '#ffd700', spots: 'rgba(215,38,61,0.75)', crown: true
     }
   ];
 
   // Race-the-Sun style modular attachments (custom game SVG & Cowrie art — zero emojis)
   const ATTACHMENTS = [
-    { id: 'shield_bay', name: 'Shield Bay', svgKey: 'shield', desc: '+1 Max Shield capacity (up to 3 max)', cost: 600, currency: 'cubes' },
-    { id: 'cube_magnet', name: 'Garri Pull', svgKey: 'magnet', desc: 'Passive magnet pulls nearby Cubes & Cowries', cost: 350, currency: 'cubes' },
-    { id: 'score_boost', name: 'Jollof Turbo', svgKey: 'jollof', desc: '+12% score bonus on every run', cost: 550, currency: 'cubes' },
-    { id: 'start_shield', name: 'Leaf Armor', svgKey: 'shielded', desc: 'Start every run with 1 Enamel Shield', cost: 10, currency: 'cowries' },
-    { id: 'headstart', name: 'Okada Launch', svgKey: 'nitro', desc: '3s invincible Nitro boost at run start', cost: 14, currency: 'cowries' },
-    { id: 'cowrie_luck', name: 'Cowrie Sense', curIcon: 'cowries', desc: '+60% Cowrie drop chance during runs', cost: 18, currency: 'cowries' }
+    { id: 'cube_magnet', name: 'Garri Pull', svgKey: 'magnet', desc: 'Passive magnet pulls nearby Cubes & Cowries', cost: 4500, currency: 'cubes' },
+    { id: 'score_boost', name: 'Jollof Turbo', svgKey: 'jollof', desc: '+12% score bonus on every run', cost: 7500, currency: 'cubes' },
+    { id: 'shield_bay', name: 'Shield Bay', svgKey: 'shield', desc: '+1 Max Shield capacity (up to 3 max)', cost: 14000, currency: 'cubes' },
+    { id: 'start_shield', name: 'Leaf Armor', svgKey: 'shielded', desc: 'Start every run with 1 Enamel Shield', cost: 45, currency: 'cowries' },
+    { id: 'headstart', name: 'Okada Launch', svgKey: 'nitro', desc: '3s invincible Nitro boost at run start', cost: 60, currency: 'cowries' },
+    { id: 'cowrie_luck', name: 'Cowrie Sense', curIcon: 'cowries', desc: '+45% Cowrie drop chance during runs', cost: 80, currency: 'cowries' }
   ];
 
   function skinLevel(id) {
@@ -233,6 +383,13 @@
     return Math.min(maxShields(), (st.startShield || 0) + (hasAttachment('start_shield') ? 1 : 0));
   }
   function pepperRunMax() { return pepperMax() + (skinStats(currentSkin()).pepperBonus || 0); }
+  function emuRunMax() { return emuMax() + (skinStats(currentSkin()).emuBonus || 0); }
+  function partyRunMax() { return partyMax() + (skinStats(currentSkin()).partyBonus || 0); }
+  function nitroRunMax() { return 270 + (skinStats(currentSkin()).nitroBonus || 0); }
+  function cowrieBonusMult() {
+    const st = skinStats(currentSkin());
+    return 1 + (st.cowrieLuck || 0) + (hasAttachment('cowrie_luck') ? 0.45 : 0);
+  }
   function walletOf(cur) { return cur === 'cowries' ? save.cowries : save.cubes; }
   function spendCurrency(cur, amt) {
     if (cur === 'cowries') save.cowries = Math.max(0, save.cowries - amt);
@@ -300,8 +457,8 @@
   // Fried plantain slice: real diagonal slant-cut (or curved roasted Boli crescent)
   // Plantain sprites matching Plaintain.svg: dark outline, multi-stop glossy gradient, specular arc & sparkles
   function drawDodo(g, cx, cy, s, skin) {
-    const rx = s * (skin.thin ? 0.84 : 0.66);
-    const ry = s * (skin.thin ? 0.84 : 1.04);
+    const rx = s * (skin.thin ? 0.84 : skin.masa ? 0.82 : 0.66);
+    const ry = s * (skin.thin ? 0.84 : skin.masa ? 0.82 : 1.04);
     const traceSlice = (scale) => {
       g.beginPath();
       if (skin.grill) {
@@ -319,6 +476,9 @@
           const x = Math.cos(a) * wr, y = Math.sin(a) * wr;
           i ? g.lineTo(x, y) : g.moveTo(x, y);
         }
+      } else if (skin.masa) {
+        // Plantain Masa: plump fluffy round cake
+        g.ellipse(0, 0, rx * scale, ry * 0.94 * scale, 0, 0, Math.PI * 2);
       } else {
         // Real slant-cut dodo: asymmetric elongated diagonal slice
         const w = rx * scale, h = ry * scale;
@@ -331,10 +491,10 @@
 
     g.save();
     g.translate(cx, cy);
-    g.rotate(skin.grill ? -0.25 : -0.35);
+    g.rotate(skin.grill ? -0.25 : skin.masa ? 0 : -0.35);
 
     // Caramelized end-nubs (like Plaintain.svg)
-    if (!skin.thin && !skin.grill) {
+    if (!skin.thin && !skin.grill && !skin.masa) {
       g.fillStyle = '#2a0800';
       g.strokeStyle = skin.trail;
       g.lineWidth = s * 0.03;
@@ -344,7 +504,7 @@
 
     // Magic outer glow + multi-stop glossy body
     g.shadowColor = skin.trail;
-    g.shadowBlur = s * 0.6;
+    g.shadowBlur = s * (skin.crown ? 0.85 : 0.6);
     const body = g.createLinearGradient(-rx, -ry, rx, ry);
     body.addColorStop(0, skin.core);
     body.addColorStop(0.48, skin.mid);
@@ -355,7 +515,7 @@
     g.shadowBlur = 0;
 
     // Crisp dark outline matching Plaintain.svg
-    g.strokeStyle = skin.flag ? '#0b6b3a' : '#4a0e00';
+    g.strokeStyle = skin.flag ? '#0b6b3a' : skin.efo ? '#0d5e31' : skin.crown ? '#8a4f00' : '#4a0e00';
     g.lineWidth = s * 0.095;
     g.lineJoin = 'round';
     traceSlice(1);
@@ -397,6 +557,90 @@
       g.fillStyle = '#0b8a47';
       g.fillRect(-rx * 1.2 + rx * 4.8 / 3, -ry * 1.2, rx * 2.4 / 3, ry * 2.4);
       g.restore();
+    }
+    if (skin.suya || skin.asun) {
+      // Yaji spice & smoky char dusting
+      g.fillStyle = skin.asun ? 'rgba(255,61,0,0.75)' : 'rgba(180,35,10,0.72)';
+      const specks = [[-0.35, -0.25], [0.22, -0.52], [0.35, 0.12], [-0.18, 0.42], [0.08, -0.05], [-0.42, 0.08]];
+      for (const [sx, sy] of specks) {
+        g.beginPath();
+        g.arc(sx * rx, sy * ry, s * 0.055, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (skin.asun) {
+        g.strokeStyle = 'rgba(255,215,0,0.65)';
+        g.lineWidth = s * 0.045;
+        traceSlice(0.78);
+        g.stroke();
+      }
+    }
+    if (skin.efo) {
+      // Emerald spinach leaf flecks
+      g.fillStyle = 'rgba(20,145,70,0.72)';
+      const leaves = [[-0.32, -0.35], [0.28, -0.15], [-0.18, 0.35], [0.2, 0.48]];
+      for (const [lx, ly] of leaves) {
+        g.beginPath();
+        g.ellipse(lx * rx, ly * ry, s * 0.12, s * 0.055, 0.8, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    if (skin.coconut) {
+      // Crisp white toasted coconut flakes
+      g.fillStyle = 'rgba(255,253,245,0.9)';
+      const flakes = [[-0.38, -0.28], [0.32, -0.4], [0.25, 0.25], [-0.28, 0.45], [0.05, 0.05]];
+      for (const [fx, fy] of flakes) {
+        g.beginPath();
+        g.ellipse(fx * rx, fy * ry, s * 0.1, s * 0.04, -0.4, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    if (skin.honey || skin.jollof) {
+      const hg = g.createLinearGradient(-rx * 0.4, -ry * 0.6, rx * 0.8, ry * 0.8);
+      hg.addColorStop(0, 'rgba(255,220,120,0.35)');
+      hg.addColorStop(0.6, skin.jollof ? 'rgba(220,55,15,0.42)' : 'rgba(130,45,8,0.45)');
+      hg.addColorStop(1, 'rgba(50,12,4,0.65)');
+      g.fillStyle = hg;
+      traceSlice(0.94);
+      g.fill();
+    }
+    if (skin.abacha) {
+      // Cassava & palm-oil diagonal ribbons
+      g.strokeStyle = 'rgba(255,240,175,0.85)';
+      g.lineWidth = s * 0.05;
+      g.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        g.beginPath();
+        g.moveTo(-rx * 0.48, i * ry * 0.34 - ry * 0.08);
+        g.quadraticCurveTo(0, i * ry * 0.34 + ry * 0.08, rx * 0.48, i * ry * 0.34 - ry * 0.06);
+        g.stroke();
+      }
+    }
+    if (skin.crown) {
+      // Imperial Oba coral-bead rim + golden mini-crown at top
+      g.strokeStyle = '#ffd700';
+      g.lineWidth = s * 0.06;
+      traceSlice(0.84);
+      g.stroke();
+      g.fillStyle = '#d7263d';
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath();
+        g.arc(i * rx * 0.22, -ry * 0.72 + Math.abs(i) * ry * 0.08, s * 0.05, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#fff6b8';
+      g.strokeStyle = '#8a4f00';
+      g.lineWidth = s * 0.04;
+      g.beginPath();
+      g.moveTo(-rx * 0.42, -ry * 0.88);
+      g.lineTo(-rx * 0.32, -ry * 1.24);
+      g.lineTo(-rx * 0.1, -ry * 1.0);
+      g.lineTo(0, -ry * 1.32);
+      g.lineTo(rx * 0.1, -ry * 1.0);
+      g.lineTo(rx * 0.32, -ry * 1.24);
+      g.lineTo(rx * 0.42, -ry * 0.88);
+      g.closePath();
+      g.fill();
+      g.stroke();
     }
 
     // Caramelised spots
@@ -1375,7 +1619,7 @@
   const reviveCost = () => (revivesUsed === 0 ? 1 : 3); // Balanced: max 2 revives per run (1 -> 3 Cowries)
   const ZONE_FRAMES = 80 * 60; // 1 minute 20 seconds per zone & song at 60 Hz
   let distance = 0, speed = 0, zoneIdx = 0, prevZone = 0, zoneFade = 1, zoneFrame = 0, zoneNumber = 1;
-  let spawnT = 0, pickupT = 0, streakT = 0, wormholeT = 0;
+  let spawnT = 0, pickupT = 0, streakT = 0, wormholeT = 0, cowrieCooldown = 0;
   let power = 0;
   let emuTimer = 0, shieldHits = 0, magnetTimer = 0, jollofTimer = 0, nitroTimer = 0, invulnTimer = 0;
   let inSecret = false, secretTimer = 0, secretZoneIdx = 0, secretStepT = 0;
@@ -1620,7 +1864,7 @@
     score = 0; scoreCarry = 0; combo = 1; comboTimer = 0; runCubes = 0; runCowries = 0;
     revivesUsed = 0; reviveTimer = 0;
     distance = 0; zoneIdx = 0; prevZone = 0; zoneFade = 1; zoneFrame = 0; zoneNumber = 1;
-    spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720;
+    spawnT = 40; pickupT = 20; streakT = 900; wormholeT = 720; cowrieCooldown = 300;
     power = 0; emuTimer = 0; magnetTimer = 0; jollofTimer = 0; invulnTimer = 0;
     shieldHits = runTut ? 0 : startingShields();
     nitroTimer = runTut ? 0 : (hasAttachment('headstart') ? 180 : 0); // 3s Okada Launch headstart
@@ -1745,7 +1989,6 @@
   function spawnPickup() {
     const roll = Math.random();
     const capShields = maxShields();
-    const cowrieThreshold = hasAttachment('cowrie_luck') ? 0.76 : 0.79; // Cowries stay rare like Keys
     let kind = 'bite';
     if (roll > 0.965 && nitroTimer === 0) kind = 'nitro';
     else if (roll > 0.94 && power === 0) kind = 'pepper';
@@ -1753,7 +1996,14 @@
     else if (roll > 0.885 && shieldHits < capShields) kind = 'shield';
     else if (roll > 0.86 && magnetTimer === 0) kind = 'magnet';
     else if (roll > 0.835 && jollofTimer === 0) kind = 'jollof';
-    else if (roll > cowrieThreshold) kind = 'cowrie';
+    else if (cowrieCooldown <= 0) {
+      // Independent scarce Cowrie roll (~10-12 Cowries by Zone 3; never inflated by active power-ups)
+      const mult = cowrieBonusMult();
+      if (Math.random() < 0.075 * mult) {
+        kind = 'cowrie';
+        cowrieCooldown = mult > 1 ? 480 : 600; // 8-10s minimum gap between Cowries
+      }
+    }
     if (kind === 'bite' && Math.random() < 0.55) {
       // a short line of Dodo Cubes (Coins), like a trail to follow
       const x0 = rand(40 * U, W - 40 * U), dx = rand(-14, 14) * U;
@@ -2793,6 +3043,7 @@
         streakT = Math.round(rand(420, 620) * (1 - difficulty * 0.4));
         spawnT = Math.max(spawnT, 50); // breathing room around a streak
       }
+      if (cowrieCooldown > 0) cowrieCooldown--;
       if (--pickupT <= 0) { spawnPickup(); pickupT = Math.round(rand(30, 60)); }
     }
 
@@ -3072,7 +3323,7 @@
           buzz([10, 40, 10]);
           flash = 0.5;
         } else if (c.kind === 'emu') {
-          emuTimer = emuMax();
+          emuTimer = emuRunMax();
           drunkPopup = { text: 'PALM WINE CHILL!', sub: '50% Slow-Mo', life: 1.0 };
           burst(c.x, c.y, '#fff9eb', 16, 4);
           playSfx('p3', 0.55);
@@ -3086,20 +3337,20 @@
           playSfx('warp1', 0.6);
           buzz(15);
         } else if (c.kind === 'magnet') {
-          magnetTimer = partyMax();
+          magnetTimer = partyRunMax();
           burst(c.x, c.y, '#ffe599', 16, 4);
           floatText(c.x, c.y - 10, 'Garri Magnet!', '#ffe599');
           playSfx('p4', 0.55);
           buzz(15);
         } else if (c.kind === 'jollof') {
-          jollofTimer = partyMax();
+          jollofTimer = partyRunMax();
           comboTimer = Math.max(comboTimer, comboDuration());
           burst(c.x, c.y, '#ff6a1a', 18, 4.5);
           floatText(c.x, c.y - 10, 'Party Jollof 2x!', '#ff9f43');
           playSfx('p1', 0.55);
           buzz([15, 25, 15]);
         } else if (c.kind === 'nitro') {
-          nitroTimer = 270;
+          nitroTimer = nitroRunMax();
           burst(c.x, c.y, '#00d4ff', 24, 5.5);
           floatText(c.x, c.y - 10, 'OKADA NITRO!', '#80f5ff');
           pickSfx(['p2', 'whoosh2'], 0.58);
@@ -3779,7 +4030,7 @@
     if (last.p !== on) { last.p = on; powerBar.classList.toggle('hidden', !on); }
     if (on) {
       powerFill.style.background = nitroTimer > 0 ? '#00d4ff' : 'var(--red)';
-      powerFill.style.width = ((nitroTimer > 0 ? nitroTimer / 270 : power / pepperRunMax()) * 100) + '%';
+      powerFill.style.width = (Math.min(1, nitroTimer > 0 ? nitroTimer / nitroRunMax() : power / pepperRunMax()) * 100) + '%';
     }
   }
 
@@ -4113,7 +4364,8 @@
           pepperLvl: save.pepperLvl || 0,
           emuLvl: save.emuLvl || 0,
           partyLvl: save.partyLvl || 0,
-          runs: save.runs || 0
+          runs: save.runs || 0,
+          economyVersion: ECONOMY_VERSION
         })
       });
     } catch {}
@@ -4129,38 +4381,39 @@
       const data = await res.json();
       const prof = data.profile;
       if (!prof) return;
-      // Restore cloud progress if local save is empty or behind
+      // Restore cloud progress if local save is empty or behind (ignore pre-rebalance v1 purchases)
+      const isV2 = (Number(prof.economyVersion) || 1) >= ECONOMY_VERSION;
       let changed = false;
       if ((prof.best || 0) > save.best) { save.best = prof.best; changed = true; }
       if (save.runs === 0 && (prof.cubes || 0) > save.cubes) { save.cubes = prof.cubes; changed = true; }
       if (save.runs === 0 && (prof.cowries || 0) > save.cowries) { save.cowries = prof.cowries; changed = true; }
-      if (Array.isArray(prof.unlocked)) {
+      if (isV2 && Array.isArray(prof.unlocked)) {
         for (const id of prof.unlocked) {
           if (!save.unlocked.includes(id)) { save.unlocked.push(id); changed = true; }
         }
       }
-      if (prof.skinLevels && typeof prof.skinLevels === 'object') {
+      if (isV2 && prof.skinLevels && typeof prof.skinLevels === 'object') {
         for (const [id, lv] of Object.entries(prof.skinLevels)) {
           const cleanLv = Math.max(1, Math.min(3, Math.floor(Number(lv) || 1)));
           if (cleanLv > (save.skinLevels[id] || 1)) { save.skinLevels[id] = cleanLv; changed = true; }
         }
       }
-      if (Array.isArray(prof.attachments)) {
+      if (isV2 && Array.isArray(prof.attachments)) {
         for (const id of prof.attachments) {
           if (!save.attachments.includes(id)) { save.attachments.push(id); changed = true; }
         }
       }
-      if (save.runs === 0 && Array.isArray(prof.loadout) && prof.loadout.length) {
-        save.loadout = prof.loadout.filter((id) => save.attachments.includes(id)).slice(0, 2);
+      if (isV2 && save.runs === 0 && Array.isArray(prof.loadout) && prof.loadout.length) {
+        save.loadout = prof.loadout.filter((id) => save.attachments.includes(id)).slice(0, 3);
         changed = true;
       }
-      if (save.runs === 0 && prof.skin && save.unlocked.includes(prof.skin)) {
+      if (isV2 && save.runs === 0 && prof.skin && save.unlocked.includes(prof.skin)) {
         save.skin = prof.skin;
         changed = true;
       }
-      if ((prof.pepperLvl || 0) > (save.pepperLvl || 0)) { save.pepperLvl = prof.pepperLvl; changed = true; }
-      if ((prof.emuLvl || 0) > (save.emuLvl || 0)) { save.emuLvl = prof.emuLvl; changed = true; }
-      if ((prof.partyLvl || 0) > (save.partyLvl || 0)) { save.partyLvl = prof.partyLvl; changed = true; }
+      if (isV2 && (prof.pepperLvl || 0) > (save.pepperLvl || 0)) { save.pepperLvl = prof.pepperLvl; changed = true; }
+      if (isV2 && (prof.emuLvl || 0) > (save.emuLvl || 0)) { save.emuLvl = prof.emuLvl; changed = true; }
+      if (isV2 && (prof.partyLvl || 0) > (save.partyLvl || 0)) { save.partyLvl = prof.partyLvl; changed = true; }
       if ((prof.runs || 0) > save.runs) { save.runs = prof.runs; changed = true; }
       if (changed) {
         persist();

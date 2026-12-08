@@ -5,6 +5,22 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 const PROFILES_PATH = 'profiles.json';
 const BOARD_SNAP_PREFIX = 'leaderboard/v-';
 const BOARD_PATH = 'leaderboard.json';
+const ECONOMY_VERSION = 2;
+
+function migrateProfilePurchases(prof) {
+  if (!prof || (Number(prof.economyVersion) || 1) >= ECONOMY_VERSION) return false;
+  prof.unlocked = ['dodo'];
+  prof.skin = 'dodo';
+  prof.skinLevels = {};
+  prof.attachments = [];
+  prof.loadout = [];
+  prof.pepperLvl = 0;
+  prof.emuLvl = 0;
+  prof.partyLvl = 0;
+  prof.economyVersion = ECONOMY_VERSION;
+  prof.updatedAt = Date.now();
+  return true;
+}
 
 async function readJsonBlob(path, fallback) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) return fallback;
@@ -75,6 +91,9 @@ export default async function handler(req, res) {
         if (!pinMatches(existing.pinHash, username, pin)) {
           return res.status(401).json({ error: 'Enter your PIN to unlock this account', locked: true });
         }
+        if (migrateProfilePurchases(existing)) {
+          await writeProfiles(profiles);
+        }
         const { pinHash, ...safeProfile } = existing;
         if (key === 'doma' && safeProfile.best === 70846) safeProfile.best = 47732;
         return res.status(200).json({ profile: safeProfile });
@@ -93,15 +112,16 @@ export default async function handler(req, res) {
             best: Number(row.score) || 0,
             cubes: 0,
             cowries: 0,
-            unlocked: row.skin && row.skin !== 'dodo' ? ['dodo', row.skin] : ['dodo'],
-            skin: row.skin || 'dodo',
+            unlocked: ['dodo'],
+            skin: 'dodo',
             skinLevels: {},
             attachments: [],
             loadout: [],
             pepperLvl: 0,
             emuLvl: 0,
             partyLvl: 0,
-            runs: 1
+            runs: 1,
+            economyVersion: ECONOMY_VERSION
           },
           fromLeaderboard: true
         });
@@ -125,9 +145,12 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Wrong PIN for this username' });
       }
 
-      const rawLevels = body.skinLevels && typeof body.skinLevels === 'object' ? body.skinLevels : {};
+      const incomingEco = Math.floor(Number(body.economyVersion) || 1);
+      const isV2Client = incomingEco >= ECONOMY_VERSION;
+
+      const rawLevels = isV2Client && body.skinLevels && typeof body.skinLevels === 'object' ? body.skinLevels : {};
       const skinLevels = {};
-      for (const [k, v] of Object.entries(rawLevels).slice(0, 20)) {
+      for (const [k, v] of Object.entries(rawLevels).slice(0, 25)) {
         const cleanId = String(k).replace(/[^a-z0-9_-]/gi, '').slice(0, 16);
         if (cleanId) skinLevels[cleanId] = Math.max(1, Math.min(3, Math.floor(Number(v) || 1)));
       }
@@ -135,21 +158,24 @@ export default async function handler(req, res) {
       let cleanBest = Math.max(0, Math.floor(Number(body.best) || 0));
       if (key === 'doma' && cleanBest === 70846) cleanBest = 47732;
 
+      // Prevent stale pre-rebalance clients from overwriting v2 purchases
+      const preserveV2 = !isV2Client && existing && (Number(existing.economyVersion) || 1) >= ECONOMY_VERSION;
       profiles[key] = {
         username,
         pinHash: existing?.pinHash || hashPin(username, pin),
-        best: cleanBest,
+        best: Math.max(cleanBest, Number(existing?.best) || 0),
         cubes: Math.max(0, Math.floor(Number(body.cubes) || 0)),
         cowries: Math.max(0, Math.floor(Number(body.cowries) || 0)),
-        unlocked: Array.isArray(body.unlocked) ? body.unlocked.slice(0, 20) : ['dodo'],
-        skin: String(body.skin || 'dodo').slice(0, 16),
-        skinLevels,
-        attachments: Array.isArray(body.attachments) ? body.attachments.slice(0, 20) : [],
-        loadout: Array.isArray(body.loadout) ? body.loadout.slice(0, 4) : [],
-        pepperLvl: Math.max(0, Math.min(5, Math.floor(Number(body.pepperLvl) || 0))),
-        emuLvl: Math.max(0, Math.min(5, Math.floor(Number(body.emuLvl) || 0))),
-        partyLvl: Math.max(0, Math.min(5, Math.floor(Number(body.partyLvl) || 0))),
+        unlocked: preserveV2 ? existing.unlocked : (isV2Client && Array.isArray(body.unlocked) ? body.unlocked.slice(0, 25) : ['dodo']),
+        skin: preserveV2 ? existing.skin : (isV2Client ? String(body.skin || 'dodo').slice(0, 16) : 'dodo'),
+        skinLevels: preserveV2 ? existing.skinLevels : skinLevels,
+        attachments: preserveV2 ? existing.attachments : (isV2Client && Array.isArray(body.attachments) ? body.attachments.slice(0, 20) : []),
+        loadout: preserveV2 ? existing.loadout : (isV2Client && Array.isArray(body.loadout) ? body.loadout.slice(0, 4) : []),
+        pepperLvl: preserveV2 ? existing.pepperLvl : (isV2Client ? Math.max(0, Math.min(5, Math.floor(Number(body.pepperLvl) || 0))) : 0),
+        emuLvl: preserveV2 ? existing.emuLvl : (isV2Client ? Math.max(0, Math.min(5, Math.floor(Number(body.emuLvl) || 0))) : 0),
+        partyLvl: preserveV2 ? existing.partyLvl : (isV2Client ? Math.max(0, Math.min(5, Math.floor(Number(body.partyLvl) || 0))) : 0),
         runs: Math.max(0, Math.floor(Number(body.runs) || 0)),
+        economyVersion: ECONOMY_VERSION,
         updatedAt: Date.now()
       };
       await writeProfiles(profiles);
